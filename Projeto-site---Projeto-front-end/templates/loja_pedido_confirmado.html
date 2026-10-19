@@ -1,0 +1,38 @@
+{% extends "loja_base.html" %}
+{% block title %}Pedido confirmado{% endblock %}
+
+{% block content %}
+
+<section class="confirmacao">
+    <h1>Pedido #{{ pedido['id_pedido'] }} confirmado</h1>
+    <p>Obrigado pela compra! Guarde seu CPF: com ele você acompanha o status em <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>.</p>
+
+    <dl class="dados">
+        <div><dt>Data</dt><dd>{{ pedido['data_pedido'] }}</dd></div>
+        <div><dt>Status</dt><dd><span class="status status-{{ pedido['status']|lower|replace(' ', '-') }}">{{ pedido['status'] }}</span></dd></div>
+        <div><dt>Total</dt><dd>R$ {{ "%.2f"|format(pedido['valor_total']) }}</dd></div>
+    </dl>
+
+    <h2>Itens</h2>
+    <div class="tabela-rolagem">
+        <table class="tabela">
+            <thead>
+                <tr><th>Produto</th><th>Qtd.</th><th>Preço un.</th><th>Subtotal</th></tr>
+            </thead>
+            <tbody>
+                {% for item in itens_pedido %}
+                <tr>
+                    <td>{{ item['nome_produto'] if item['nome_produto'] else 'Produto ' ~ item['produto_id'] }}</td>
+                    <td>{{ item['quantidade'] }}</td>
+                    <td>R$ {{ "%.2f"|format(item['preco_unitario']) }}</td>
+                    <td>R$ {{ "%.2f"|format(item['preco_unitario'] * item['quantidade'] - (item['desconto'] or 0)) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <a href="{{ url_for('produtos') }}" class="btn btn-principal">Continuar comprando</a>
+</section>
+
+{% endblock %}

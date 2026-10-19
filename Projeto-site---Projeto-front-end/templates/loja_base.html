@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Loja{% endblock %} · Minha Loja</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='loja.css') }}">
+</head>
+<body>
+
+<header class="topo">
+    <div class="topo-interno">
+        <a href="{{ url_for('index') }}" class="marca">Minha Loja</a>
+
+        <nav class="menu" aria-label="Navegação principal">
+            <a href="{{ url_for('index') }}">Início</a>
+            <a href="{{ url_for('produtos') }}">Produtos</a>
+            <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
+        </nav>
+
+        <a href="{{ url_for('carrinho') }}" class="atalho-carrinho" aria-label="Abrir carrinho">
+            🛒 Carrinho
+            {% if qtd_carrinho|default(0) > 0 %}
+                <span class="contador">{{ qtd_carrinho }}</span>
+            {% endif %}
+        </a>
+    </div>
+</header>
+
+<main class="pagina">
+
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+            <p class="aviso aviso-{{ categoria }}" role="status">{{ mensagem }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+</main>
+
+<footer class="rodape">
+    <p>Minha Loja — compre online, receba em casa.</p>
+</footer>
+
+</body>
+</html>

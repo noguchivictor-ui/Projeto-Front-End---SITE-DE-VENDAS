@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %} Pedidos {% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>📋 Pedidos</h1>
+    <p>Acompanhe os pedidos feitos pelos clientes.</p>
+</div>
+
+{% if pedido %}
+
+<table>
+    <thead>
+        <tr>
+            <th> Pedido </th>
+            <th> Cliente </th>
+            <th> Data </th>
+            <th> Status </th>
+            <th> Total </th>
+            <th> Ações </th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in pedido %}
+        <tr>
+            <td> #{{ p['id_pedido'] }} </td>
+            <td> {{ p['cliente_id'] }} </td>
+            <td> {{ p['data_pedido'] }} </td>
+            <td> {{ p['status'] }} </td>
+            <td> R$ {{ "%.2f"|format(p['valor_total']) }} </td>
+            <td>
+                <a href="{{ url_for('visualizar_pedido', id_pedido=p['id_pedido']) }}" class="btn btn-secondary"> Ver detalhes </a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% else %}
+
+<p> Ainda não há pedidos. </p>
+
+{% endif %}
+
+{% endblock %}

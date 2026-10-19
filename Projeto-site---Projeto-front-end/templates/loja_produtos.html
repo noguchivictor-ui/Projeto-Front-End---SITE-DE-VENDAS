@@ -1,0 +1,53 @@
+{% extends "loja_base.html" %}
+{% block title %}Produtos{% endblock %}
+
+{% block content %}
+
+<div class="secao-topo">
+    <div>
+        <h1>{% if request.args.get('q') %}Resultados da busca{% else %}Produtos{% endif %}</h1>
+        <p class="sub">
+            {% if request.args.get('q') %}
+                Você buscou por “{{ request.args.get('q') }}”.
+            {% else %}
+                Escolha o que quiser e adicione ao carrinho.
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+{% if combos %}
+    <h2 class="titulo-grupo">🎁 Combos</h2>
+    <div class="grade grupo">
+        {% for c in combos %}
+            {% include "_loja_card_combo.html" %}
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if produto %}
+    {% if combos %}<h2 class="titulo-grupo">Produtos</h2>{% endif %}
+    <div class="grade">
+        {% for p in produto %}
+            {% include "_loja_card_produto.html" %}
+        {% endfor %}
+    </div>
+{% elif not combos %}
+    <div class="vazio">
+        <h3>
+            {% if request.args.get('q') %}
+                Nenhum resultado para “{{ request.args.get('q') }}”
+            {% else %}
+                Nenhum produto disponível
+            {% endif %}
+        </h3>
+
+        <p>Tente buscar por outro nome ou volte mais tarde.</p>
+
+        {% if request.args.get('q') %}
+            <a href="{{ url_for('produtos') }}" class="btn btn-contorno">Limpar busca</a>
+        {% endif %}
+    </div>
+{% endif %}
+
+{% endblock %}

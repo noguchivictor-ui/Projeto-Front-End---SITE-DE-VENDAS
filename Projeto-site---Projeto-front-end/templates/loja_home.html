@@ -1,0 +1,112 @@
+
+{% extends "loja_base.html" %}
+
+{% block title %}Início{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+    <div>
+        <h1>Bem-vindo à nossa loja!</h1>
+
+        <p>
+            Encontre os produtos que você procura e faça suas compras
+            de maneira simples e rápida.
+        </p>
+
+        <div class="hero-acoes">
+            <a href="{{ url_for('produtos') }}"
+               class="btn btn-principal">
+                Ver todos os produtos
+            </a>
+
+            <a href="{{ url_for('carrinho') }}"
+               class="btn btn-contorno">
+                Abrir carrinho
+            </a>
+        </div>
+    </div>
+
+    <div class="hero-midia">
+        <div class="hero-selo" aria-hidden="true">🛍️</div>
+    </div>
+</section>
+
+<section class="bloco-home">
+    <div class="secao-topo">
+        <h2>🎁 Combos</h2>
+    </div>
+
+    <div class="vazio">
+        <p>Confira nossos produtos disponíveis na loja.</p>
+    </div>
+</section>
+
+<section class="bloco-home">
+    <div class="secao-topo">
+        <h2>🏷️ Promoções</h2>
+    </div>
+
+    <div class="vazio">
+        <p>Em breve, novidades e ofertas especiais.</p>
+    </div>
+</section>
+
+<section class="bloco-home">
+    <div class="secao-topo">
+        <h2>🔥 Mais vendidos</h2>
+    </div>
+
+    <div class="vazio">
+        <p>Confira os produtos disponíveis em nosso catálogo.</p>
+    </div>
+</section>
+
+<section class="bloco-home">
+    <div class="secao-topo">
+        <h2>Novidades</h2>
+
+        <a href="{{ url_for('produtos') }}"
+           class="link-simples">
+            Ver todos
+        </a>
+    </div>
+
+    {% if produto %}
+        <div class="grade">
+            {% for p in produto %}
+                {% include "_loja_card_produto.html" %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="vazio">
+            <h3>Ainda não há produtos à venda</h3>
+            <p>Volte em breve para conferir as novidades.</p>
+        </div>
+    {% endif %}
+</section>
+
+<section class="faixa-info">
+    <div>
+        <h3>Estoque em tempo real</h3>
+        <p>
+            Consulte a disponibilidade dos produtos antes de comprar.
+        </p>
+    </div>
+
+    <div>
+        <h3>Carrinho flexível</h3>
+        <p>
+            Altere quantidades ou remova itens antes de finalizar.
+        </p>
+    </div>
+
+    <div>
+        <h3>Acompanhe seu pedido</h3>
+        <p>
+            Consulte as informações do seu pedido.
+        </p>
+    </div>
+</section>
+
+{% endblock %}

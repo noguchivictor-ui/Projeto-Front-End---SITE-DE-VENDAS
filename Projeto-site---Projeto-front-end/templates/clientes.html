@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}
+Clientes
+{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+
+<h1>👥 Clientes</h1>
+
+<p>
+    Consulte e gerencie os clientes cadastrados na loja.
+</p>
+
+</div>
+
+<div class="acoes-topo">
+
+<h2>
+    Clientes cadastrados
+</h2>
+
+</div>
+
+{% if clientes %}
+
+<div class="clientes-tabela-container">
+
+    <table class="clientes-tabela">
+
+        <thead>
+
+            <tr>
+                <th>Cliente</th>
+                <th>CPF</th>
+                <th>Telefone</th>
+                <th>Endereço</th>
+                <th>CEP</th>
+                <th>Ações</th>
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            {% for cliente in clientes %}
+
+                <tr>
+
+                    <td>
+                        <div class="cliente-nome">
+
+                            <span class="cliente-icon">
+                                👤
+                            </span>
+
+                            <strong>
+                                {{ cliente.nome_cliente }}
+                            </strong>
+
+                        </div>
+                    </td>
+
+
+                    <td>
+                        {{ cliente.cpf }}
+                    </td>
+
+
+                    <td>
+                        {{ cliente.telefone }}
+                    </td>
+
+
+                    <td>
+                        {{ cliente.endereco }}
+                    </td>
+
+
+                    <td>
+                        {{ cliente.cep }}
+                    </td>
+
+
+                    <td>
+
+                        <div class="cliente-acoes">
+
+                            <a
+                                href="{{ url_for(
+                                    'editar_cliente',
+                                    id_cliente=cliente.id_cliente
+                                ) }}"
+                                class="btn btn-secondary"
+                            >
+                                ✏️ Editar
+                            </a>
+
+
+                            <form
+                                action="{{ url_for(
+                                    'excluir_cliente',
+                                    id_cliente=cliente.id_cliente
+                                ) }}"
+                                method="POST"
+                            >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-danger"
+                                >
+                                    🗑️ Excluir
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+{% else %}
+
+<div class="sem-clientes">
+
+    <div class="sem-clientes-icon">
+        👥
+    </div>
+
+    <h2>
+        Nenhum cliente cadastrado
+    </h2>
+
+    <p>
+        Ainda não existem clientes cadastrados.
+        Comece adicionando o primeiro cliente da loja.
+    </p>
+
+    <a
+        href="{{ url_for('cadastrar_clientes') }}"
+        class="btn btn-primary"
+    >
+        + Cadastrar Cliente
+    </a>
+
+</div>
+
+
+{% endif %}
+
+{% endblock %}

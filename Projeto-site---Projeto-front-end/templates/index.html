@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}
+Página Inicial
+{% endblock %}
+
+{% block content %}
+
+<!-- ============================= -->
+<!-- ÁREA PRINCIPAL -->
+<!-- ============================= -->
+
+<section class="hero">
+
+    <div class="hero-texto">
+
+        <span class="hero-tag">
+            ✨ Bem-vindo à nossa loja
+        </span>
+
+        <h1>
+            Encontre tudo o que você precisa
+        </h1>
+
+        <p>
+            Confira nossos produtos, escolha seus favoritos
+            e monte seu pedido de forma rápida e fácil.
+        </p>
+
+        <div class="hero-botoes">
+
+            <a
+                href="{{ url_for('produtos') }}"
+                class="botao botao-principal"
+            >
+                🛍️ Ver produtos
+            </a>
+
+            <a
+                href="{{ url_for('carrinho') }}"
+                class="botao botao-secundario"
+            >
+                🛒 Meu carrinho
+            </a>
+
+        </div>
+
+    </div>
+
+   
+        <!-- IMAGEM DO PRODUTO -->
+
+        <div class="produto-imagem">
+
+            {% if p['imagem'] %}
+
+                <img
+                    src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
+                    alt="Foto de {{ p['nome_produto'] }}"
+                >
+
+            {% else %}
+
+                <span>🛍️</span>
+
+            {% endif %}
+
+        </div>
+
+
+</section>
+
+
+<!-- ============================= -->
+<!-- PRODUTOS -->
+<!-- ============================= -->
+
+<section class="produtos-secao">
+
+    <div class="titulo-secao">
+
+        <div>
+
+            <span class="subtitulo">
+                Nossa loja
+            </span>
+
+            <h2>
+                Produtos em destaque
+            </h2>
+
+            <p>
+                Escolha um produto e adicione ao seu carrinho.
+            </p>
+
+        </div>
+
+        <a
+            href="{{ url_for('produtos') }}"
+            class="ver-todos"
+        >
+            Ver todos →
+        </a>
+
+    </div>
+
+
+    {% if produto %}
+
+        <div class="produtos-grid">
+
+            {% for p in produto %}
+
+                <div class="produto-card">
+
+                    <!-- IMAGEM DO PRODUTO -->
+
+                    <div class="produto-imagem">
+                        🛍️
+                    </div>
+
+
+                    <!-- INFORMAÇÕES -->
+
+                    <div class="produto-conteudo">
+
+                        <span class="produto-categoria">
+                            Produto
+                        </span>
+
+                        <h3>
+                            {{ p['nome_produto'] }}
+                        </h3>
+
+                        <p class="produto-descricao">
+
+                            {% if p['descricao'] %}
+
+                                {{ p['descricao'] }}
+
+                            {% else %}
+
+                                Produto disponível em nossa loja.
+
+                            {% endif %}
+
+                        </p>
+
+
+                        <!-- PREÇO E ESTOQUE -->
+
+                        <div class="produto-informacoes">
+
+                            <div>
+
+                                <span class="preco-label">
+                                    Por apenas
+                                </span>
+
+                                <strong class="produto-preco">
+                                    R$ {{ "%.2f"|format(p['preco']) }}
+                                </strong>
+
+                            </div>
+
+
+                            {% if p['estoque'] > 0 %}
+
+                                <span class="estoque-disponivel">
+                                    ✓ Disponível
+                                </span>
+
+                            {% else %}
+
+                                <span class="estoque-esgotado">
+                                    Esgotado
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+
+                        <!-- BOTÃO DO CARRINHO -->
+
+                        {% if p['estoque'] > 0 %}
+
+                            <form
+                                action="{{ url_for(
+                                    'adicionar_carrinho',
+                                    id_produto=p['id_produto']
+                                ) }}"
+                                method="POST"
+                                class="form-produto"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="quantidade"
+                                    value="1"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="botao-comprar"
+                                >
+                                    🛒 Adicionar ao carrinho
+                                </button>
+
+                            </form>
+
+                        {% else %}
+
+                            <button
+                                class="botao-comprar desativado"
+                                disabled
+                            >
+                                Produto esgotado
+                            </button>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+
+    {% else %}
+
+        <!-- ============================= -->
+        <!-- NENHUM PRODUTO -->
+        <!-- ============================= -->
+
+        <div class="sem-produtos">
+
+            <div class="sem-produtos-icone">
+                📦
+            </div>
+
+            <h2>
+                Ainda não temos produtos cadastrados
+            </h2>
+
+            <p>
+                Cadastre o primeiro produto para começar
+                a montar sua loja.
+            </p>
+
+            <a
+                href="{{ url_for('cadastrar_produtos') }}"
+                class="botao botao-principal"
+            >
+                + Cadastrar primeiro produto
+            </a>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
+<!-- ============================= -->
+<!-- BENEFÍCIOS -->
+<!-- ============================= -->
+
+<section class="beneficios">
+
+
+    <!-- COMPRA FÁCIL -->
+
+    <div class="beneficio">
+
+        <div class="beneficio-icone">
+            🛒
+        </div>
+
+        <div class="beneficio-texto">
+
+            <h3>
+                Compra fácil e rápida
+            </h3>
+
+            <p>
+                Escolha seus produtos, informe a quantidade
+                desejada e adicione tudo ao seu carrinho.
+            </p>
+
+            <span>
+                Adicione produtos com poucos cliques
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- ESTOQUE -->
+
+    <div class="beneficio">
+
+        <div class="beneficio-icone">
+            📦
+        </div>
+
+        <div class="beneficio-texto">
+
+            <h3>
+                Estoque atualizado
+            </h3>
+
+            <p>
+                Consulte a quantidade disponível de cada produto
+                antes de realizar sua compra.
+            </p>
+
+            <span>
+                Saiba o que está disponível
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- ORGANIZAÇÃO -->
+
+    <div class="beneficio">
+
+        <div class="beneficio-icone">
+            ⭐
+        </div>
+
+        <div class="beneficio-texto">
+
+            <h3>
+                Tudo organizado
+            </h3>
+
+            <p>
+                Gerencie produtos, clientes, pedidos e seu
+                carrinho em um único sistema.
+            </p>
+
+            <span>
+                Sua loja sempre organizada
+            </span>
+
+        </div>
+
+    </div>
+
+
+</section>
+
+{% endblock %}

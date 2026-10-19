@@ -1,0 +1,101 @@
+{# Espera a variável p (produto).
+   Usado em loja_home.html e loja_produtos.html #}
+
+<article class="card">
+
+    <!-- Imagem do produto -->
+    <div class="card-imagem">
+
+        {% if p['imagem'] %}
+            <img
+                src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
+                alt="{{ p['nome_produto'] }}"
+                class="imagem-produto"
+                loading="lazy"
+            >
+        {% else %}
+            <div class="imagem-placeholder">
+                🛍️
+                <span>Imagem indisponível</span>
+            </div>
+        {% endif %}
+
+    </div>
+
+    <div class="card-corpo">
+
+        <h3>{{ p['nome_produto'] }}</h3>
+
+        <p class="card-descricao">
+            {% if p['descricao'] %}
+                {{ p['descricao'] }}
+            {% else %}
+                Produto disponível em nossa loja.
+            {% endif %}
+        </p>
+
+        <div class="card-preco-linha">
+
+            <strong class="preco">
+                R$ {{ "%.2f"|format(p['preco']) }}
+            </strong>
+
+            {% if p['estoque'] > 0 and p['estoque'] <= 5 %}
+                <span class="etiqueta etiqueta-alerta">
+                    Restam {{ p['estoque'] }}
+                </span>
+
+            {% elif p['estoque'] > 0 %}
+                <span class="etiqueta etiqueta-ok">
+                    Disponível
+                </span>
+
+            {% else %}
+                <span class="etiqueta etiqueta-fim">
+                    Esgotado
+                </span>
+            {% endif %}
+
+        </div>
+
+        {% if p['estoque'] > 0 %}
+
+            <form
+                action="{{ url_for('adicionar_carrinho', id_produto=p['id_produto']) }}"
+                method="POST"
+                class="form-comprar"
+            >
+
+                <label
+                    for="qtd-{{ p['id_produto'] }}"
+                    class="sr-only"
+                >
+                    Quantidade
+                </label>
+
+                <input
+                    type="number"
+                    id="qtd-{{ p['id_produto'] }}"
+                    name="quantidade"
+                    value="1"
+                    min="1"
+                    max="{{ p['estoque'] }}"
+                >
+
+                <button type="submit" class="btn btn-principal">
+                    Adicionar ao carrinho
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <button class="btn btn-desativado" disabled>
+                Indisponível
+            </button>
+
+        {% endif %}
+
+    </div>
+
+</article>

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}
+Editar Produto
+{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Editar Produto</h1>
+    <p>Altere os dados do produto ou escolha uma nova foto.</p>
+</div>
+
+<form
+    method="POST"
+    enctype="multipart/form-data"
+    class="formulario-produto"
+>
+
+    <div class="campo-formulario">
+        <label for="nome_produto">Nome do produto:</label>
+
+        <input
+            type="text"
+            id="nome_produto"
+            name="nome_produto"
+            value="{{ produto['nome_produto'] }}"
+            required
+        >
+    </div>
+
+    <div class="campo-formulario">
+        <label for="descricao">Descrição:</label>
+
+        <textarea
+            id="descricao"
+            name="descricao"
+        >{{ produto['descricao'] or '' }}</textarea>
+    </div>
+
+    <div class="campo-formulario">
+        <label for="preco">Preço:</label>
+
+        <input
+            type="number"
+            id="preco"
+            name="preco"
+            value="{{ produto['preco'] }}"
+            step="0.01"
+            min="0"
+            required
+        >
+    </div>
+
+    <div class="campo-formulario">
+        <label for="estoque">Estoque:</label>
+
+        <input
+            type="number"
+            id="estoque"
+            name="estoque"
+            value="{{ produto['estoque'] }}"
+            min="0"
+            required
+        >
+    </div>
+
+    <div class="campo-formulario">
+        <label>Foto atual:</label>
+
+        {% if produto['imagem'] %}
+            <img
+                src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}"
+                alt="Foto de {{ produto['nome_produto'] }}"
+                class="foto-atual"
+            >
+        {% else %}
+            <p>Este produto ainda não possui foto.</p>
+        {% endif %}
+    </div>
+
+    <div class="campo-formulario">
+        <label for="imagem">Escolher nova foto:</label>
+
+        <input
+            type="file"
+            id="imagem"
+            name="imagem"
+            accept=".jpg,.jpeg,.png,.webp"
+        >
+
+        <small>
+            Se não escolher outra foto, a atual será mantida.
+        </small>
+    </div>
+
+    <div class="produto-acoes">
+
+        <button type="submit" class="btn btn-primary">
+            Salvar alterações
+        </button>
+
+        <a
+            href="{{ url_for('admin_produtos') }}"
+            class="botao botao-voltar"
+        >
+            Cancelar
+        </a>
+
+    </div>
+
+</form>
+
+{% endblock %}
