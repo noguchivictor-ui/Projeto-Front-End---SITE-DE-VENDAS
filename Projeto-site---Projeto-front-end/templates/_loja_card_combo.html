@@ -1,0 +1,111 @@
+
+{# Card de combo: espera a variável c (combo vindo de banco.listar_combos). #}
+
+<article class="card card-combo">
+
+    <div class="card-imagem">
+        <span class="selo selo-combo">Combo</span>
+
+        {% if c['imagem'] %}
+            <img
+                src="{{ url_for('static', filename='imagens/' ~ c['imagem']) }}"
+                alt="{{ c['nome'] }}"
+                class="imagem-produto"
+                loading="lazy"
+            >
+        {% else %}
+            <div class="imagem-placeholder">
+                🎁
+                <span>Combo</span>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="card-corpo">
+
+        <h3>{{ c['nome'] }}</h3>
+
+        <p class="card-descricao">
+            {{ c['descricao'] if c['descricao'] else 'Leve tudo junto e pague menos.' }}
+        </p>
+
+        <ul class="combo-itens">
+            {% for i in c['itens'] %}
+                <li>
+                    {{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}
+                </li>
+            {% else %}
+                <li>Itens do combo não informados.</li>
+            {% endfor %}
+        </ul>
+
+        {% set valor_separado = c['valor_separado']|default(0, true)|float %}
+        {% set preco_combo = c['preco']|default(0, true)|float %}
+        {% set economia = valor_separado - preco_combo %}
+
+        <div class="card-preco-linha">
+
+            <div class="preco-bloco">
+
+                {% if economia > 0 %}
+                    <s class="preco-antigo">
+                        R$ {{ "%.2f"|format(valor_separado)|replace('.', ',') }}
+                    </s>
+                {% endif %}
+
+                <strong class="preco">
+                    R$ {{ "%.2f"|format(preco_combo)|replace('.', ',') }}
+                </strong>
+
+            </div>
+
+            {% if economia > 0 %}
+                <span class="etiqueta etiqueta-ok">
+                    Economize R$ {{ "%.2f"|format(economia)|replace('.', ',') }}
+                </span>
+            {% endif %}
+
+        </div>
+
+        {% if c['disponivel']|default(0, true)|int > 0 %}
+
+            <form
+                action="{{ url_for('adicionar_combo_carrinho', id_combo=c['id_combo']) }}"
+                method="POST"
+                class="form-comprar"
+            >
+
+                <label
+                    for="qtd-combo-{{ c['id_combo'] }}"
+                    class="sr-only"
+                >
+                    Quantidade
+                </label>
+
+                <input
+                    type="number"
+                    id="qtd-combo-{{ c['id_combo'] }}"
+                    name="quantidade"
+                    value="1"
+                    min="1"
+                    max="{{ c['disponivel'] }}"
+                    required
+                >
+
+                <button type="submit" class="btn btn-principal">
+                    Adicionar ao carrinho
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <button type="button" class="btn btn-desativado" disabled>
+                Indisponível
+            </button>
+
+        {% endif %}
+
+    </div>
+
+</article>

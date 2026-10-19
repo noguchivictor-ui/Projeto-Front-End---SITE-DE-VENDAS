@@ -27,6 +27,23 @@
                 <span class="contador">{{ qtd_carrinho }}</span>
             {% endif %}
         </a>
+        <form method="GET" action="{{ url_for('produtos') }}" class="busca-topo" role="search">
+        <label for="q" class="sr-only"></label>
+        <input type="search" id="q" name="q"
+           value="{{ request.args.get('q', '') }}"
+           placeholder="Buscar produtos e combos...">
+        <button type="submit" aria-label="Buscar">🔍</button>
+        </form>
+        <a href="{{ url_for('index') }}" class="marca">
+            {% if loja.logo %}
+                <img src="{{ url_for('static', filename='imagens/' ~ loja.logo) }}"
+                     alt="{{ loja.nome_loja if loja.mostrar_nome != '1' else '' }}"
+                     class="marca-logo">
+            {% endif %}
+            {% if not loja.logo or loja.mostrar_nome == '1' %}
+                <span class="marca-nome">{{ loja.nome_loja }}</span>
+            {% endif %}
+        </a>
     </div>
 </header>
 
@@ -40,6 +57,7 @@
 
     {% block content %}{% endblock %}
 
+    
 </main>
 
 <footer class="rodape">

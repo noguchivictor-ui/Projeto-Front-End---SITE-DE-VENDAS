@@ -5,69 +5,84 @@
 
 {% block content %}
 
+<!-- Banner principal -->
 <section class="hero">
     <div>
-        <h1>Bem-vindo à nossa loja!</h1>
-
-        <p>
-            Encontre os produtos que você procura e faça suas compras
-            de maneira simples e rápida.
-        </p>
-
+        <h1>{{ loja.banner_titulo }}</h1>
+        <p>{{ loja.banner_texto }}</p>
         <div class="hero-acoes">
-            <a href="{{ url_for('produtos') }}"
-               class="btn btn-principal">
-                Ver todos os produtos
-            </a>
-
-            <a href="{{ url_for('carrinho') }}"
-               class="btn btn-contorno">
-                Abrir carrinho
-            </a>
+            <a href="{{ url_for('produtos') }}" class="btn btn-principal">Ver todos os produtos</a>
+            <a href="{{ url_for('carrinho') }}" class="btn btn-contorno">Abrir carrinho</a>
         </div>
     </div>
 
     <div class="hero-midia">
-        <div class="hero-selo" aria-hidden="true">🛍️</div>
+        {% if loja.banner_imagem %}
+            <img src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
+                 alt="{{ loja.nome_loja }}">
+        {% elif loja.logo %}
+            <img src="{{ url_for('static', filename='imagens/' ~ loja.logo) }}"
+                 alt="{{ loja.nome_loja }}" class="hero-logo">
+        {% else %}
+            <div class="hero-selo" aria-hidden="true">🛍️</div>
+        {% endif %}
     </div>
 </section>
 
+<!-- Combos -->
+{% if combos %}
 <section class="bloco-home">
     <div class="secao-topo">
         <h2>🎁 Combos</h2>
     </div>
 
-    <div class="vazio">
-        <p>Confira nossos produtos disponíveis na loja.</p>
+    <div class="grade">
+        {% for c in combos %}
+            {% include "_loja_card_combo.html" %}
+        {% endfor %}
     </div>
 </section>
+{% endif %}
 
+
+<!-- Promoções -->
+{% if promocoes %}
 <section class="bloco-home">
     <div class="secao-topo">
         <h2>🏷️ Promoções</h2>
     </div>
 
-    <div class="vazio">
-        <p>Em breve, novidades e ofertas especiais.</p>
+    <div class="grade">
+        {% for p in promocoes %}
+            {% include "_loja_card_produto.html" %}
+        {% endfor %}
     </div>
 </section>
+{% endif %}
 
+
+<!-- Produtos mais vendidos -->
+{% if mais_vendidos %}
 <section class="bloco-home">
     <div class="secao-topo">
         <h2>🔥 Mais vendidos</h2>
     </div>
 
-    <div class="vazio">
-        <p>Confira os produtos disponíveis em nosso catálogo.</p>
+    <div class="grade">
+        {% for p in mais_vendidos %}
+            {% include "_loja_card_produto.html" %}
+        {% endfor %}
     </div>
 </section>
+{% endif %}
 
+
+<!-- Novidades -->
 <section class="bloco-home">
     <div class="secao-topo">
-        <h2>Novidades</h2>
+        <h2>✨ Novidades</h2>
 
-        <a href="{{ url_for('produtos') }}"
-           class="link-simples">
+        <a href="{{ url_for('produtos') }}" class="link-simples">
             Ver todos
         </a>
     </div>
@@ -86,25 +101,27 @@
     {% endif %}
 </section>
 
+
+<!-- Informações da loja -->
 <section class="faixa-info">
     <div>
         <h3>Estoque em tempo real</h3>
         <p>
-            Consulte a disponibilidade dos produtos antes de comprar.
+            Consulte quantas unidades estão disponíveis para cada produto.
         </p>
     </div>
 
     <div>
         <h3>Carrinho flexível</h3>
         <p>
-            Altere quantidades ou remova itens antes de finalizar.
+            Altere quantidades ou remova itens antes de finalizar sua compra.
         </p>
     </div>
 
     <div>
         <h3>Acompanhe seu pedido</h3>
         <p>
-            Consulte as informações do seu pedido.
+            Consulte o status do seu pedido usando seu CPF.
         </p>
     </div>
 </section>

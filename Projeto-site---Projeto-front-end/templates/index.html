@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -47,32 +48,159 @@ Página Inicial
 
     </div>
 
-   
-        <!-- IMAGEM DO PRODUTO -->
+    <!-- IMAGEM DE DESTAQUE -->
 
-        <div class="produto-imagem">
+    <div class="produto-imagem">
 
-            {% if p['imagem'] %}
+        {% if produto %}
+            {% set destaque = produto[0] %}
 
+            {% if destaque['imagem'] %}
                 <img
-                    src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
-                    alt="Foto de {{ p['nome_produto'] }}"
+                    src="{{ url_for('static', filename='imagens/' ~ destaque['imagem']) }}"
+                    alt="Foto de {{ destaque['nome_produto'] }}"
+                    loading="lazy"
                 >
-
             {% else %}
-
                 <span>🛍️</span>
-
             {% endif %}
 
-        </div>
+        {% else %}
+            <span>🛍️</span>
+        {% endif %}
 
+    </div>
 
 </section>
 
 
 <!-- ============================= -->
-<!-- PRODUTOS -->
+<!-- COMBOS EM DESTAQUE -->
+<!-- ============================= -->
+
+<section class="produtos-secao" id="combos">
+
+    <div class="titulo-secao">
+
+        <div>
+            <span class="subtitulo">
+                Economize mais
+            </span>
+
+            <h2>
+                🎁 Combos em destaque
+            </h2>
+
+            <p>
+                Aproveite nossos combos e leve mais por menos.
+            </p>
+        </div>
+
+    </div>
+
+    {% if combos %}
+
+        <div class="produtos-grid">
+
+            {% for c in combos %}
+
+                {% include "_loja_card_combo.html" %}
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="sem-produtos">
+
+            <div class="sem-produtos-icone">
+                🎁
+            </div>
+
+            <h3>
+                Nenhum combo disponível no momento
+            </h3>
+
+            <p>
+                Em breve teremos novidades para você.
+            </p>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
+<!-- ============================= -->
+<!-- PROMOÇÕES -->
+<!-- ============================= -->
+
+<section class="produtos-secao" id="promocoes">
+
+    <div class="titulo-secao">
+
+        <div>
+            <span class="subtitulo">
+                Ofertas especiais
+            </span>
+
+            <h2>
+                🏷️ Promoções
+            </h2>
+
+            <p>
+                Confira nossos produtos com preços promocionais.
+            </p>
+        </div>
+
+        <a
+            href="{{ url_for('produtos') }}"
+            class="ver-todos"
+        >
+            Ver todos →
+        </a>
+
+    </div>
+
+    {% if promocoes %}
+
+        <div class="produtos-grid">
+
+            {% for p in promocoes %}
+
+                {% include "_loja_card_produto.html" %}
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="sem-produtos">
+
+            <div class="sem-produtos-icone">
+                🏷️
+            </div>
+
+            <h3>
+                Nenhuma promoção disponível no momento
+            </h3>
+
+            <p>
+                Volte em breve para conferir nossas ofertas.
+            </p>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
+<!-- ============================= -->
+<!-- PRODUTOS EM DESTAQUE -->
 <!-- ============================= -->
 
 <section class="produtos-secao">
@@ -104,7 +232,6 @@ Página Inicial
 
     </div>
 
-
     {% if produto %}
 
         <div class="produtos-grid">
@@ -116,9 +243,23 @@ Página Inicial
                     <!-- IMAGEM DO PRODUTO -->
 
                     <div class="produto-imagem">
-                        🛍️
-                    </div>
 
+                        {% if p['imagem'] %}
+
+                            <img
+                                src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
+                                alt="{{ p['nome_produto'] }}"
+                                class="imagem-produto"
+                                loading="lazy"
+                            >
+
+                        {% else %}
+
+                            <span>🛍️</span>
+
+                        {% endif %}
+
+                    </div>
 
                     <!-- INFORMAÇÕES -->
 
@@ -135,17 +276,12 @@ Página Inicial
                         <p class="produto-descricao">
 
                             {% if p['descricao'] %}
-
                                 {{ p['descricao'] }}
-
                             {% else %}
-
                                 Produto disponível em nossa loja.
-
                             {% endif %}
 
                         </p>
-
 
                         <!-- PREÇO E ESTOQUE -->
 
@@ -158,13 +294,12 @@ Página Inicial
                                 </span>
 
                                 <strong class="produto-preco">
-                                    R$ {{ "%.2f"|format(p['preco']) }}
+                                    R$ {{ "%.2f"|format(p['preco']|float)|replace('.', ',') }}
                                 </strong>
 
                             </div>
 
-
-                            {% if p['estoque'] > 0 %}
+                            {% if p['estoque']|int > 0 %}
 
                                 <span class="estoque-disponivel">
                                     ✓ Disponível
@@ -180,16 +315,12 @@ Página Inicial
 
                         </div>
 
-
                         <!-- BOTÃO DO CARRINHO -->
 
-                        {% if p['estoque'] > 0 %}
+                        {% if p['estoque']|int > 0 %}
 
                             <form
-                                action="{{ url_for(
-                                    'adicionar_carrinho',
-                                    id_produto=p['id_produto']
-                                ) }}"
+                                action="{{ url_for('adicionar_carrinho', id_produto=p['id_produto']) }}"
                                 method="POST"
                                 class="form-produto"
                             >
@@ -212,6 +343,7 @@ Página Inicial
                         {% else %}
 
                             <button
+                                type="button"
                                 class="botao-comprar desativado"
                                 disabled
                             >
@@ -228,12 +360,7 @@ Página Inicial
 
         </div>
 
-
     {% else %}
-
-        <!-- ============================= -->
-        <!-- NENHUM PRODUTO -->
-        <!-- ============================= -->
 
         <div class="sem-produtos">
 
@@ -270,7 +397,6 @@ Página Inicial
 
 <section class="beneficios">
 
-
     <!-- COMPRA FÁCIL -->
 
     <div class="beneficio">
@@ -297,7 +423,6 @@ Página Inicial
         </div>
 
     </div>
-
 
     <!-- ESTOQUE -->
 
@@ -326,7 +451,6 @@ Página Inicial
 
     </div>
 
-
     <!-- ORGANIZAÇÃO -->
 
     <div class="beneficio">
@@ -353,7 +477,6 @@ Página Inicial
         </div>
 
     </div>
-
 
 </section>
 

@@ -1,3 +1,4 @@
+
 /* ==========================================
    ESTILO GERAL DA LOJA
 ========================================== */
@@ -35,6 +36,21 @@ header {
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
+}
+
+/* MARCA E LOGOTIPO */
+.marca {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.marca-logo {
+    height: 44px;
+    width: auto;
+    max-width: 160px;
+    object-fit: contain;
+    display: block;
 }
 
 .menu {
@@ -863,7 +879,6 @@ header {
    ADMINISTRACAO: PROMOCOES E COMBOS
 ========================================== */
 
-/* Campos usados nas tabelas administrativas */
 .campo-tabela {
     width: 9rem;
     max-width: 100%;
@@ -876,7 +891,6 @@ header {
     font-size: 14px;
 }
 
-/* Checkboxes */
 .check {
     display: flex;
     align-items: center;
@@ -892,7 +906,6 @@ header {
     cursor: pointer;
 }
 
-/* Prévia de imagens */
 .previa-imagem {
     display: block;
     max-width: 240px;
@@ -904,20 +917,17 @@ header {
     background: #f5f0e8;
 }
 
-/* Prévia da logo */
 .previa-logo {
     max-height: 80px;
     max-width: 200px;
 }
 
-/* Seleção de produtos para combos */
 .combo-escolha {
     display: flex;
     flex-direction: column;
     gap: .4rem;
 }
 
-/* Linhas dos combos */
 .combo-linha {
     display: flex;
     justify-content: space-between;
@@ -941,13 +951,11 @@ header {
     font: inherit;
 }
 
-/* Formulário para sair da área administrativa */
 .form-sair {
     display: inline;
     margin: 0;
 }
 
-/* Botão de sair */
 .botao-sair {
     padding: 0;
     border: 0;
@@ -960,6 +968,113 @@ header {
 
 .botao-sair:hover {
     color: #e6c9a8;
+}
+
+
+/* ==========================================
+   PAGINA INICIAL DA LOJA
+========================================== */
+
+.bloco-home {
+    margin-bottom: 3rem;
+}
+
+.titulo-grupo {
+    margin: 1.5rem 0 1rem;
+    color: #35271f;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.grupo {
+    margin-bottom: 1rem;
+}
+
+/* Banner principal */
+.hero-midia img {
+    display: block;
+    max-width: 360px;
+    max-height: 260px;
+    width: 100%;
+    object-fit: cover;
+    border-radius: 16px;
+}
+
+.hero-midia .hero-logo {
+    object-fit: contain;
+    max-height: 200px;
+    border-radius: 0;
+}
+
+/* Links discretos */
+.link-discreto {
+    color: var(--tinta-suave, #75665c);
+    font-size: .85rem;
+}
+
+
+/* ==========================================
+   CARDS, IMAGENS E SELOS
+========================================== */
+
+.card-imagem {
+    position: relative;
+}
+
+.selo {
+    position: absolute;
+    top: .6rem;
+    left: .6rem;
+    z-index: 1;
+    font-size: .8rem;
+    font-weight: 800;
+    padding: .2rem .65rem;
+    border-radius: 999px;
+    color: #fff;
+    box-shadow: 0 2px 5px rgba(53, 39, 31, .15);
+}
+
+.selo-promo {
+    background: #a63d35;
+}
+
+.selo-vendido {
+    background: #c2410c;
+}
+
+.selo-combo {
+    background: #795037;
+}
+
+
+/* ==========================================
+   PRECOS E PROMOCOES
+========================================== */
+
+.preco-bloco {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+    gap: 4px;
+}
+
+.preco-antigo {
+    color: #75665c;
+    font-size: .85rem;
+    text-decoration: line-through;
+}
+
+.preco {
+    color: #68452e;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.card-preco-linha {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
 }
 
 
@@ -1089,5 +1204,33 @@ footer {
     .previa-imagem {
         max-width: 100%;
         height: auto;
+    }
+
+    .titulo-grupo {
+        font-size: 21px;
+    }
+
+    .card-preco-linha {
+        align-items: flex-start;
+    }
+
+    .selo {
+        top: .5rem;
+        left: .5rem;
+        font-size: .75rem;
+    }
+
+    .marca-logo {
+        height: 38px;
+        max-width: 135px;
+    }
+
+    .hero-midia img {
+        max-width: 100%;
+        max-height: 220px;
+    }
+
+    .hero-midia .hero-logo {
+        max-height: 150px;
     }
 }

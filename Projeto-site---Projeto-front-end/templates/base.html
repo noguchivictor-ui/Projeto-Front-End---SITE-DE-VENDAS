@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-br">
 
@@ -9,8 +10,8 @@
 
     <title>{% block title %}Sistema de Vendas{% endblock %}</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 </head>
 
 <body>
@@ -24,23 +25,34 @@
         <nav class="menu">
 
             <a href="{{ url_for('index') }}">
-                Ver loja
+                Ver loja |
             </a>
 
             <a href="{{ url_for('admin_produtos') }}">
-                Produtos
+                Produtos    |
             </a>
 
             <a href="{{ url_for('clientes') }}">
-                Clientes
+                Clientes    |
             </a>
 
             <a href="{{ url_for('pedido') }}">
-                Pedidos
+                Pedidos     |
+            </a>
+            <a href="{{ url_for('admin_listar_combos') }}">
+                Combos      |
             </a>
 
-                    </nav>
+            <a href="{{ url_for('admin_promocoes') }}">
+                Promoções/Mais Vendidos     |
+            </a>
+            <a href="{{ url_for('admin_personalizar') }}">
+                Aparência
+            </a>
+             
 
+
+        </nav>
     </header>
 
     <main class="container">
@@ -50,9 +62,9 @@
             {% if mensagens %}
 
                 {% for categoria, mensagem in mensagens %}
-
-                    <p>{{ mensagem }}</p>
-
+                    <p class="{{ categoria }}">
+                        {{ mensagem }}
+                    </p>
                 {% endfor %}
 
             {% endif %}

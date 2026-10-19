@@ -1,0 +1,100 @@
+
+{% extends "base.html" %}
+
+{% block title %}Gerenciar Combos{% endblock %}
+
+{% block content %}
+
+<section class="titulo-pagina">
+    <h1>Combos</h1>
+    <p>Consulte e gerencie os combos cadastrados na loja.</p>
+</section>
+
+<section class="acoes-topo">
+    <h2>Combos cadastrados</h2>
+
+    <a href="{{ url_for('admin_cadastrar_combo') }}" class="btn">
+        + Cadastrar combo
+    </a>
+</section>
+
+{% if combos %}
+
+<div class="produtos-grid">
+
+    {% for combo in combos %}
+
+    <article class="produto-card">
+
+        <div class="produto-info">
+
+            <h3>{{ combo['nome'] }}</h3>
+
+            {% if combo['descricao'] %}
+                <p>{{ combo['descricao'] }}</p>
+            {% else %}
+                <p>Sem descrição cadastrada.</p>
+            {% endif %}
+
+            <p class="produto-preco">
+                R$ {{ "%.2f"|format(combo['preco']|float) }}
+            </p>
+
+            {% if combo['ativo'] %}
+                <span class="status ativo">Ativo</span>
+            {% else %}
+                <span class="status inativo">Inativo</span>
+            {% endif %}
+
+        </div>
+
+        <div class="produto-acoes">
+
+            <a
+                href="{{ url_for('admin_editar_combo', id_combo=combo['id_combo']) }}"
+                class="btn"
+            >
+                Editar
+            </a>
+
+            <form
+                action="{{ url_for('admin_alterar_status_combo', id_combo=combo['id_combo']) }}"
+                method="POST"
+            >
+                <button type="submit" class="btn btn-secundario">
+                    {% if combo['ativo'] %}
+                        Inativar
+                    {% else %}
+                        Ativar
+                    {% endif %}
+                </button>
+            </form>
+
+            <form
+                action="{{ url_for('admin_excluir_combo', id_combo=combo['id_combo']) }}"
+                method="POST"
+                onsubmit="return confirm('Tem certeza que deseja excluir este combo?')"
+            >
+                <button type="submit" class="btn btn-perigo">
+                    Excluir
+                </button>
+            </form>
+
+        </div>
+
+    </article>
+
+    {% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="mensagem-vazia">
+    <h3>Nenhum combo cadastrado</h3>
+    <p>Cadastre um combo para que ele apareça nesta página.</p>
+</div>
+
+{% endif %}
+
+{% endblock %}

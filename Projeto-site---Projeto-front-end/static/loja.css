@@ -1,3 +1,4 @@
+
 :root {
     --fundo: #FAF7F2;
     --superficie: #FFFFFF;
@@ -87,11 +88,13 @@ p {
     font-weight: 800;
 }
 
+/* MENU DE NAVEGAÇÃO */
 .menu {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 18px;
+    flex: 0 0 auto;
 }
 
 .menu a {
@@ -101,6 +104,50 @@ p {
 
 .menu a:hover {
     color: var(--marca);
+}
+
+/* BARRA DE BUSCA */
+.busca-topo {
+    flex: 1 1 280px;
+    display: flex;
+    min-width: 0;
+    background: #FFFFFF;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.busca-topo input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #14201C;
+    padding: 0.6rem 1rem;
+    font: inherit;
+}
+
+.busca-topo input:focus-visible {
+    outline: 2px solid var(--destaque);
+    outline-offset: -3px;
+}
+
+.busca-topo button {
+    flex-shrink: 0;
+    border: 0;
+    background: var(--destaque);
+    color: #241710;
+    cursor: pointer;
+    padding: 0 1rem;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: var(--fonte-corpo);
+}
+
+.busca-topo button:hover {
+    background: var(--marca);
+    color: #FFFFFF;
 }
 
 .atalho-carrinho {
@@ -532,6 +579,14 @@ button:disabled,
     opacity: 0.55;
 }
 
+/* RESPONSIVIDADE */
+@media (max-width: 820px) {
+    .busca-topo {
+        order: 5;
+        flex-basis: 100%;
+    }
+}
+
 @media (max-width: 768px) {
     .topo-interno {
         align-items: flex-start;
@@ -568,4 +623,27 @@ button:disabled,
     .tabela {
         display: block;
     }
+}
+
+/* ==========================================
+   GRUPOS E COMBOS
+========================================== */
+
+.titulo-grupo {
+    margin: 1.5rem 0 1rem;
+}
+
+.grupo {
+    margin-bottom: 1rem;
+}
+
+.selo-combo {
+    background: var(--marca);
+}
+
+.combo-itens {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: var(--tinta-suave);
+    font-size: .9rem;
 }

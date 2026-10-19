@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Aparência da loja{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>🎨 Aparência da loja</h1>
+    <p>Troque o logo, a imagem de destaque e os textos que o cliente vê no início do site.</p>
+</div>
+
+<div class="cadastro-container">
+<div class="cadastro-card">
+
+<form method="POST" enctype="multipart/form-data" class="formulario-produto">
+
+    <div class="campo">
+        <label for="nome_loja">Nome da loja</label>
+        <input type="text" id="nome_loja" name="nome_loja" value="{{ config.nome_loja }}" required>
+    </div>
+
+    <div class="campo">
+        <label for="logo">Logo (aparece no topo do site)</label>
+        {% if config.logo %}
+            <img src="{{ url_for('static', filename='imagens/' ~ config.logo) }}"
+                 alt="Logo atual" class="previa-imagem previa-logo">
+            <label class="check"><input type="checkbox" name="remover_logo"> Remover logo atual</label>
+        {% endif %}
+        <input type="file" id="logo" name="logo" accept=".jpg,.jpeg,.png,.webp">
+        <small>JPG, PNG ou WEBP. Fundo transparente (PNG) fica melhor.</small>
+    </div>
+
+    <div class="campo">
+        <label class="check">
+            <input type="checkbox" name="mostrar_nome" {% if config.mostrar_nome == '1' %}checked{% endif %}>
+            Mostrar o nome da loja ao lado do logo
+        </label>
+    </div>
+
+    <div class="campo">
+        <label for="banner_imagem">Imagem de destaque (início do site)</label>
+        {% if config.banner_imagem %}
+            <img src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
+                 alt="Imagem de destaque atual" class="previa-imagem">
+            <label class="check"><input type="checkbox" name="remover_banner"> Remover imagem atual</label>
+        {% endif %}
+        <input type="file" id="banner_imagem" name="banner_imagem" accept=".jpg,.jpeg,.png,.webp">
+        <small>Sem imagem de destaque, o site mostra o logo (ou um ícone) no lugar.</small>
+    </div>
+
+    <div class="campo">
+        <label for="banner_titulo">Título do início</label>
+        <input type="text" id="banner_titulo" name="banner_titulo" value="{{ config.banner_titulo }}">
+    </div>
+
+    <div class="campo">
+        <label for="banner_texto">Texto do início</label>
+        <textarea id="banner_texto" name="banner_texto" rows="3">{{ config.banner_texto }}</textarea>
+    </div>
+
+    <div class="botoes-formulario">
+        <button type="submit" class="botao-cadastrar">Salvar</button>
+        <a href="{{ url_for('index') }}" class="botao-voltar" target="_blank">Ver loja</a>
+    </div>
+</form>
+
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+
+{% extends "base.html" %}
+{% block title %}Promoções{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>🏷️ Promoções e mais vendidos</h1>
+
+    <p>
+        Defina um preço promocional menor que o preço normal para aparecer na seção
+        <strong>Promoções</strong>. Marque <strong>Mais vendido</strong> para destacar
+        o produto. Se nenhum estiver marcado, o site mostra o ranking real de vendas.
+    </p>
+</div>
+
+{% if produto %}
+<form method="POST">
+
+    <div class="clientes-tabela-container">
+        <table class="clientes-tabela">
+            <thead>
+                <tr>
+                    <th>Produto</th>
+                    <th>Preço normal</th>
+                    <th>Preço promocional (R$)</th>
+                    <th>Desconto</th>
+                    <th>Mais vendido</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for p in produto %}
+                <tr>
+                    <td>{{ p['nome_produto'] }}</td>
+
+                    <td>
+                        R$ {{ "%.2f"|format(p['preco']) }}
+                    </td>
+
+                    <td>
+                        <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            max="{{ p['preco'] }}"
+                            name="promo_{{ p['id_produto'] }}"
+                            value="{{ '%.2f'|format(p['preco_promocional']) if p['preco_promocional'] else '' }}"
+                            placeholder="Sem promoção"
+                            class="campo-tabela"
+                        >
+                    </td>
+
+                    <td>
+                        {% if em_promocao(p) %}
+                            -{{ percentual_desconto(p) }}%
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <input
+                            type="checkbox"
+                            name="mv_{{ p['id_produto'] }}"
+                            {% if p['mais_vendido'] %}checked{% endif %}
+                        >
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="botoes-formulario">
+        <button type="submit" class="botao-cadastrar">
+            Salvar promoções
+        </button>
+    </div>
+
+</form>
+
+{% else %}
+    <p>Cadastre produtos primeiro.</p>
+{% endif %}
+
+{% endblock %}

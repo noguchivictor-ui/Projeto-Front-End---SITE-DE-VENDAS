@@ -1,10 +1,25 @@
-{# Espera a variável p (produto).
+
+{# Card de produto.
    Usado em loja_home.html e loja_produtos.html #}
 
 <article class="card">
 
     <!-- Imagem do produto -->
     <div class="card-imagem">
+
+        {# Calcula o desconto quando existe um preço promocional.
+           Pressupõe que preco_promocional seja armazenado no produto. #}
+
+        {% set preco_original = p['preco']|default(0, true)|float %}
+        {% set preco_promocional = p['preco_promocional']|default(0, true)|float %}
+
+        {% if preco_promocional > 0 and preco_promocional < preco_original %}
+            {% set desconto = ((preco_original - preco_promocional) / preco_original * 100)|round|int %}
+            <span class="selo selo-promo">-{{ desconto }}%</span>
+
+        {% elif p['mais_vendido']|default(0, true) %}
+            <span class="selo selo-vendido">Mais vendido</span>
+        {% endif %}
 
         {% if p['imagem'] %}
             <img
@@ -36,16 +51,30 @@
 
         <div class="card-preco-linha">
 
-            <strong class="preco">
-                R$ {{ "%.2f"|format(p['preco']) }}
-            </strong>
+            <div class="preco-bloco">
 
-            {% if p['estoque'] > 0 and p['estoque'] <= 5 %}
+                {% if preco_promocional > 0 and preco_promocional < preco_original %}
+                    <s class="preco-antigo">
+                        R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
+                    </s>
+
+                    <strong class="preco">
+                        R$ {{ "%.2f"|format(preco_promocional)|replace('.', ',') }}
+                    </strong>
+                {% else %}
+                    <strong class="preco">
+                        R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
+                    </strong>
+                {% endif %}
+
+            </div>
+
+            {% if p['estoque']|default(0, true)|int > 0 and p['estoque']|int <= 5 %}
                 <span class="etiqueta etiqueta-alerta">
                     Restam {{ p['estoque'] }}
                 </span>
 
-            {% elif p['estoque'] > 0 %}
+            {% elif p['estoque']|default(0, true)|int > 0 %}
                 <span class="etiqueta etiqueta-ok">
                     Disponível
                 </span>
@@ -58,7 +87,7 @@
 
         </div>
 
-        {% if p['estoque'] > 0 %}
+        {% if p['estoque']|default(0, true)|int > 0 %}
 
             <form
                 action="{{ url_for('adicionar_carrinho', id_produto=p['id_produto']) }}"
@@ -80,6 +109,7 @@
                     value="1"
                     min="1"
                     max="{{ p['estoque'] }}"
+                    required
                 >
 
                 <button type="submit" class="btn btn-principal">
@@ -90,7 +120,7 @@
 
         {% else %}
 
-            <button class="btn btn-desativado" disabled>
+            <button type="button" class="btn btn-desativado" disabled>
                 Indisponível
             </button>
 
