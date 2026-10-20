@@ -1,98 +1,140 @@
+
 def validar_nomeCliente(nome_cliente):
-    if not nome_cliente: 
+    if not nome_cliente or not nome_cliente.strip():
         return False, "O nome é obrigatório!"
-    if len(nome_cliente) < 3:
+
+    if len(nome_cliente.strip()) < 3:
         return False, "O nome deve ter pelo menos 3 caracteres."
+
     return True, ""
 
+
 def validar_nomeProduto(nome_produto):
-    if not nome_produto: 
+    if not nome_produto or not nome_produto.strip():
         return False, "O nome é obrigatório!"
-    if len(nome_produto) < 3:
+
+    if len(nome_produto.strip()) < 3:
         return False, "O nome deve ter pelo menos 3 caracteres."
+
     return True, ""
+
 
 def validar_telefone(telefone):
     if not telefone:
         return False, "O telefone é obrigatório!"
-    if len(telefone) < 10 or len(telefone) > 11:
+
+    if not telefone.isdigit() or len(telefone) not in (10, 11):
         return False, "Telefone inválido. Deve conter 10 ou 11 dígitos numéricos."
-    if not telefone.isdigit():
-        return False, "Telefone inválido. Deve conter apenas dígitos numéricos."
+
     return True, ""
+
 
 def validar_cep(cep):
     if not cep:
         return False, "O CEP é obrigatório!"
+
     if len(cep) != 8 or not cep.isdigit():
         return False, "CEP inválido. Deve conter 8 dígitos numéricos."
+
     return True, ""
+
 
 def validar_endereco(endereco):
-    if not endereco:
+    if not endereco or not endereco.strip():
         return False, "O endereço é obrigatório!"
+
     return True, ""
 
+
 def validar_preco(preco):
-    try: 
+    try:
         preco = float(preco)
+
         if preco <= 0:
-            return False, "Preço deve ser maior do que 0."
+            return False, "O preço deve ser maior do que zero."
+
         return True, ""
+
     except (ValueError, TypeError):
-        return False, "Preço invalido."
+        return False, "Preço inválido."
+
 
 def validar_estoque(estoque):
-    try: 
+    try:
         estoque = int(estoque)
+
         if estoque < 0:
-            return False, "Estoque não pode ser negativo."
+            return False, "O estoque não pode ser negativo."
+
         return True, ""
+
     except (ValueError, TypeError):
-        return False, "Estoque invalido."
+        return False, "Estoque inválido."
+
 
 def validar_produto(nome_produto, preco, estoque):
     valido, mensagem = validar_nomeProduto(nome_produto)
+
     if not valido:
         return False, mensagem
+
     valido, mensagem = validar_preco(preco)
+
     if not valido:
         return False, mensagem
+
     valido, mensagem = validar_estoque(estoque)
+
     if not valido:
         return False, mensagem
+
     return True, ""
+
 
 def validar_cpf(cpf):
     if not cpf:
         return False, "O CPF é obrigatório!"
+
     if len(cpf) != 11 or not cpf.isdigit():
         return False, "CPF inválido. Deve conter 11 dígitos numéricos."
+
     return True, ""
 
+
 def validar_quantidade(quantidade):
-    try: 
+    try:
         quantidade = int(quantidade)
+
         if quantidade <= 0:
-            return False, "Quantidade deve ser maior do que 0."
+            return False, "A quantidade deve ser maior do que zero."
+
         return True, ""
+
     except (ValueError, TypeError):
-        return False, "Quantidade invalida."
+        return False, "Quantidade inválida."
+
 
 def validar_desconto(desconto):
-    try: 
+    try:
         desconto = float(desconto)
+
         if desconto < 0:
-            return False, "Desconto não pode ser negativo."
+            return False, "O desconto não pode ser negativo."
+
         return True, ""
+
     except (ValueError, TypeError):
-        return False, "Desconto invalido."
+        return False, "Desconto inválido."
+
 
 def validar_valor_total(valor_total):
-    try: 
+    try:
         valor_total = float(valor_total)
+
         if valor_total < 0:
-            return False, "Valor total não pode ser negativo."
+            return False, "O valor total não pode ser negativo."
+
         return True, ""
+
     except (ValueError, TypeError):
-        return False, "Valor total invalido."
+        return False, "Valor total inválido."

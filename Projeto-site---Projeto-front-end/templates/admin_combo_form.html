@@ -12,7 +12,11 @@
     </div>
 
     <form method="POST" enctype="multipart/form-data" class="formulario-produto">
-
+        <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
         <div class="campo">
             <label for="nome">Nome do combo</label>
             <input type="text" id="nome" name="nome" value="{{ combo.nome if combo else '' }}" required>

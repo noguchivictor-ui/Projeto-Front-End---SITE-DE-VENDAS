@@ -3,6 +3,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 
+
 # Mantém o banco na pasta deste arquivo.
 PASTA_PROJETO = os.path.dirname(os.path.abspath(__file__))
 NOME_BANCO = os.path.join(PASTA_PROJETO, "loja.db")
@@ -22,6 +23,7 @@ def conectar():
 @contextmanager
 def conexao_segura():
     banco = conectar()
+
     try:
         yield banco
         banco.commit()
@@ -102,6 +104,44 @@ def criar_banco():
                 FOREIGN KEY (produto_id)
                     REFERENCES produtos (id_produto) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS configuracao (
+                chave TEXT PRIMARY KEY,
+                valor TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS administradores (
+                id_admin INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                senha_hash TEXT NOT NULL,
+                criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS contas_clientes (
+                id_conta INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_id INTEGER NOT NULL UNIQUE,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                senha_hash TEXT NOT NULL,
+                criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (cliente_id)
+                    REFERENCES clientes (id_cliente)
+                    ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS tokens_redefinicao_senha (
+                id_token INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipo_conta TEXT NOT NULL
+                    CHECK (tipo_conta IN ('cliente', 'admin')),
+                id_conta INTEGER NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                criado_em TEXT NOT NULL,
+                expira_em TEXT NOT NULL,
+                usado_em TEXT DEFAULT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_tokens_redefinicao_hash
+                ON tokens_redefinicao_senha (token_hash
+            );
         """)
 
         # Migrações para bancos já existentes.
@@ -109,7 +149,9 @@ def criar_banco():
             "PRAGMA table_info(produtos)"
         ).fetchall()
 
-        nomes_colunas = {coluna["name"] for coluna in colunas}
+        nomes_colunas = {
+            coluna["name"] for coluna in colunas
+        }
 
         if "imagem" not in nomes_colunas:
             banco.execute(
@@ -194,8 +236,10 @@ def listar_mais_vendidos(limite=None):
 
         if limite is not None:
             limite = max(0, int(limite))
+
             produtos = banco.execute(
-                sql + " LIMIT ?", (limite,)
+                sql + " LIMIT ?",
+                (limite,)
             ).fetchall()
         else:
             produtos = banco.execute(sql).fetchall()
@@ -242,10 +286,14 @@ def adicionar_produto(
 
 
 def atualizar_produto(
-    id_produto, nome_produto, descricao,
-    preco, estoque, imagem
+    id_produto,
+    nome_produto,
+    descricao,
+    preco,
+    estoque,
+    imagem
 ):
-    # A edição geral preserva a marcação de mais vendido
+    # Preserva a marcação de mais vendido
     # e o preço promocional já cadastrados.
     with conexao_segura() as banco:
         banco.execute("""
@@ -293,7 +341,10 @@ def atualizar_mais_vendido(id_produto, mais_vendido):
         return cursor.rowcount > 0
 
 
-def atualizar_preco_promocional(id_produto, preco_promocional):
+def atualizar_preco_promocional(
+    id_produto,
+    preco_promocional
+):
     """Define o preço promocional ou remove a promoção com None."""
     if preco_promocional is not None:
         preco_promocional = float(preco_promocional)
@@ -337,21 +388,38 @@ def listar_clientes():
 
 
 def adicionar_cliente(
-    nome_cliente, telefone, cpf, cep, endereco
+    nome_cliente,
+    telefone,
+    cpf,
+    cep,
+    endereco
 ):
     with conexao_segura() as banco:
         banco.execute("""
             INSERT INTO clientes (
-                nome_cliente, cpf, telefone, endereco, cep
+                nome_cliente,
+                cpf,
+                telefone,
+                endereco,
+                cep
             )
             VALUES (?, ?, ?, ?, ?)
         """, (
-            nome_cliente, cpf, telefone, endereco, cep
+            nome_cliente,
+            cpf,
+            telefone,
+            endereco,
+            cep
         ))
 
 
 def atualizar_cliente(
-    id_cliente, nome_cliente, telefone, cpf, cep, endereco
+    id_cliente,
+    nome_cliente,
+    telefone,
+    cpf,
+    cep,
+    endereco
 ):
     with conexao_segura() as banco:
         banco.execute("""
@@ -363,8 +431,12 @@ def atualizar_cliente(
                 endereco = ?
             WHERE id_cliente = ?
         """, (
-            nome_cliente, telefone, cpf,
-            cep, endereco, id_cliente
+            nome_cliente,
+            telefone,
+            cpf,
+            cep,
+            endereco,
+            id_cliente
         ))
 
 
@@ -403,23 +475,36 @@ def listar_pedido():
 
 
 def adicionar_pedido(
-    cliente_id, data_pedido, status, valor_total
+    cliente_id,
+    data_pedido,
+    status,
+    valor_total
 ):
     with conexao_segura() as banco:
         cursor = banco.execute("""
             INSERT INTO pedido (
-                cliente_id, data_pedido, status, valor_total
+                cliente_id,
+                data_pedido,
+                status,
+                valor_total
             )
             VALUES (?, ?, ?, ?)
         """, (
-            cliente_id, data_pedido, status, valor_total
+            cliente_id,
+            data_pedido,
+            status,
+            valor_total
         ))
 
         return cursor.lastrowid
 
 
 def atualizar_pedido(
-    cliente_id, data_pedido, status, valor_total, id_pedido
+    cliente_id,
+    data_pedido,
+    status,
+    valor_total,
+    id_pedido
 ):
     with conexao_segura() as banco:
         banco.execute("""
@@ -430,8 +515,11 @@ def atualizar_pedido(
                 valor_total = ?
             WHERE id_pedido = ?
         """, (
-            cliente_id, data_pedido, status,
-            valor_total, id_pedido
+            cliente_id,
+            data_pedido,
+            status,
+            valor_total,
+            id_pedido
         ))
 
 
@@ -480,25 +568,38 @@ def listar_itens_pedidos(id_pedido):
 
 
 def adicionar_item_pedido(
-    pedido_id, produto_id, quantidade,
-    preco_unitario, desconto
+    pedido_id,
+    produto_id,
+    quantidade,
+    preco_unitario,
+    desconto
 ):
     with conexao_segura() as banco:
         banco.execute("""
             INSERT INTO itens_pedidos (
-                pedido_id, produto_id, quantidade,
-                preco_unitario, desconto
+                pedido_id,
+                produto_id,
+                quantidade,
+                preco_unitario,
+                desconto
             )
             VALUES (?, ?, ?, ?, ?)
         """, (
-            pedido_id, produto_id, quantidade,
-            preco_unitario, desconto
+            pedido_id,
+            produto_id,
+            quantidade,
+            preco_unitario,
+            desconto
         ))
 
 
 def atualizar_item_pedido(
-    id_item, pedido_id, produto_id, quantidade,
-    preco_unitario, desconto
+    id_item,
+    pedido_id,
+    produto_id,
+    quantidade,
+    preco_unitario,
+    desconto
 ):
     with conexao_segura() as banco:
         banco.execute("""
@@ -510,8 +611,12 @@ def atualizar_item_pedido(
                 desconto = ?
             WHERE id_item = ?
         """, (
-            pedido_id, produto_id, quantidade,
-            preco_unitario, desconto, id_item
+            pedido_id,
+            produto_id,
+            quantidade,
+            preco_unitario,
+            desconto,
+            id_item
         ))
 
 
@@ -561,7 +666,11 @@ def _buscar_itens_combo(banco, id_combo):
 
 def _completar_dados_combo(banco, registro):
     combo = dict(registro)
-    itens = _buscar_itens_combo(banco, combo["id_combo"])
+
+    itens = _buscar_itens_combo(
+        banco,
+        combo["id_combo"]
+    )
 
     combo["itens"] = itens
 
@@ -625,7 +734,10 @@ def buscar_combo(id_combo):
         if registro is None:
             return None
 
-        combo = _completar_dados_combo(banco, registro)
+        combo = _completar_dados_combo(
+            banco,
+            registro
+        )
 
     return combo
 
@@ -661,34 +773,60 @@ def _salvar_itens_combo(banco, id_combo, itens):
 
         banco.execute("""
             INSERT INTO combo_itens (
-                combo_id, produto_id, quantidade
+                combo_id,
+                produto_id,
+                quantidade
             )
             VALUES (?, ?, ?)
-        """, (id_combo, id_produto, quantidade))
+        """, (
+            id_combo,
+            id_produto,
+            quantidade
+        ))
 
 
 def adicionar_combo(
-    nome, descricao, preco, imagem, itens=None
+    nome,
+    descricao,
+    preco,
+    imagem,
+    itens=None
 ):
     with conexao_segura() as banco:
         cursor = banco.execute("""
             INSERT INTO combos (
-                nome, descricao, preco, imagem, ativo
+                nome,
+                descricao,
+                preco,
+                imagem,
+                ativo
             )
             VALUES (?, ?, ?, ?, 1)
-        """, (nome, descricao, preco, imagem))
+        """, (
+            nome,
+            descricao,
+            preco,
+            imagem
+        ))
 
         id_combo = cursor.lastrowid
 
         _salvar_itens_combo(
-            banco, id_combo, itens or {}
+            banco,
+            id_combo,
+            itens or {}
         )
 
         return id_combo
 
 
 def atualizar_combo(
-    id_combo, nome, descricao, preco, imagem, itens=None
+    id_combo,
+    nome,
+    descricao,
+    preco,
+    imagem,
+    itens=None
 ):
     with conexao_segura() as banco:
         banco.execute("""
@@ -698,11 +836,19 @@ def atualizar_combo(
                 preco = ?,
                 imagem = ?
             WHERE id_combo = ?
-        """, (nome, descricao, preco, imagem, id_combo))
+        """, (
+            nome,
+            descricao,
+            preco,
+            imagem,
+            id_combo
+        ))
 
         if itens is not None:
             _salvar_itens_combo(
-                banco, id_combo, itens
+                banco,
+                id_combo,
+                itens
             )
 
 
@@ -727,40 +873,309 @@ def excluir_combo(id_combo):
 
 
 # ==================================================
-# CONFIGURAÇÕES DA LOJA (logo, banner, textos)
+# CONFIGURAÇÕES DA LOJA
+# Logo, proporção, nome e banner
 # ==================================================
 
 CONFIG_PADRAO = {
     "nome_loja": "Minha Loja",
     "logo": "",
+    "logo_proporcao": "quadrado",
     "mostrar_nome": "1",
     "banner_imagem": "",
     "banner_titulo": "Tudo o que você precisa, num só pedido.",
-    "banner_texto": ("Escolha os produtos, ajuste as quantidades no carrinho "
-                     "e finalize em poucos passos."),
+    "banner_texto": (
+        "Escolha os produtos, ajuste as quantidades no carrinho "
+        "e finalize em poucos passos."
+    ),
+}
+
+PROPORCOES_LOGO = {
+    "quadrado",
+    "horizontal",
+    "vertical",
+    "panoramico",
 }
 
 
 def obter_config():
+    """
+    Retorna as configurações salvas no banco.
+    Configurações ainda não cadastradas usam os valores padrão.
+    """
     with conexao_segura() as banco:
-        linhas = banco.execute(
-            "SELECT chave, valor FROM configuracao"
-        ).fetchall()
+        linhas = banco.execute("""
+            SELECT chave, valor
+            FROM configuracao
+        """).fetchall()
 
-    config = dict(CONFIG_PADRAO)
+    config = CONFIG_PADRAO.copy()
+
     for linha in linhas:
         config[linha["chave"]] = linha["valor"] or ""
+
+    # Garante que a proporção seja válida.
+    if config.get("logo_proporcao") not in PROPORCOES_LOGO:
+        config["logo_proporcao"] = "quadrado"
+
+    # Garante um valor válido para a exibição do nome.
+    if config.get("mostrar_nome") not in ("0", "1"):
+        config["mostrar_nome"] = "1"
+
     return config
 
 
 def salvar_config(valores):
+    """
+    Salva configurações novas ou atualiza as existentes.
+    Recebe um dicionário com pares chave/valor.
+    """
+    valores_permitidos = set(CONFIG_PADRAO.keys())
+
     with conexao_segura() as banco:
         for chave, valor in valores.items():
+            if chave not in valores_permitidos:
+                continue
+
+            if chave == "logo_proporcao":
+                if valor not in PROPORCOES_LOGO:
+                    raise ValueError(
+                        "Proporção do logo inválida."
+                    )
+
+            if chave == "mostrar_nome":
+                valor = str(valor)
+
+                if valor not in ("0", "1"):
+                    raise ValueError(
+                        "Valor inválido para mostrar_nome."
+                    )
+
+            if valor is not None:
+                valor = str(valor)
+
             banco.execute("""
-                INSERT INTO configuracao (chave, valor) VALUES (?, ?)
-                ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor
+                INSERT INTO configuracao (chave, valor)
+                VALUES (?, ?)
+                ON CONFLICT(chave)
+                DO UPDATE SET valor = excluded.valor
             """, (chave, valor))
 
 
-          
-            
+# ==================================================
+# AUTENTICAÇÃO
+# ==================================================
+
+def buscar_cliente_por_cpf(cpf):
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT *
+            FROM clientes
+            WHERE cpf = ?
+        """, (cpf,)).fetchone()
+
+
+def buscar_cliente_por_email(email):
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT
+                cc.id_conta,
+                cc.email,
+                cc.senha_hash,
+                c.id_cliente,
+                c.nome_cliente
+            FROM contas_clientes cc
+            JOIN clientes c
+                ON c.id_cliente = cc.cliente_id
+            WHERE cc.email = ?
+        """, (email.strip().lower(),)).fetchone()
+
+
+def cadastrar_conta_cliente(cliente_id, email, senha_hash):
+    with conexao_segura() as banco:
+        cursor = banco.execute("""
+            INSERT INTO contas_clientes (
+                cliente_id,
+                email,
+                senha_hash
+            )
+            VALUES (?, ?, ?)
+        """, (
+            cliente_id,
+            email.strip().lower(),
+            senha_hash
+        ))
+
+        return cursor.lastrowid
+
+
+def buscar_administrador_por_email(email):
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT *
+            FROM administradores
+            WHERE email = ?
+        """, (email.strip().lower(),)).fetchone()
+
+
+def criar_administrador_inicial(nome, email, senha_hash):
+    with conexao_segura() as banco:
+        existe = banco.execute("""
+            SELECT id_admin
+            FROM administradores
+            LIMIT 1
+        """).fetchone()
+
+        if existe:
+            return False
+
+        banco.execute("""
+            INSERT INTO administradores (
+                nome,
+                email,
+                senha_hash
+            )
+            VALUES (?, ?, ?)
+        """, (
+            nome.strip(),
+            email.strip().lower(),
+            senha_hash
+        ))
+
+        return True
+
+# ==================================================
+# RECUPERAÇÃO E REDEFINIÇÃO DE SENHA
+# ==================================================
+
+from datetime import datetime, timedelta, timezone
+
+
+def registrar_token_redefinicao(
+    tipo_conta,
+    id_conta,
+    token_hash,
+    validade_minutos=30
+):
+    """
+    Registra somente o hash do token.
+    O token original deve ser enviado ao usuário
+    por um canal seguro, como e-mail.
+    """
+
+    if tipo_conta not in ("cliente", "admin"):
+        raise ValueError("Tipo de conta inválido.")
+
+    agora = datetime.now(timezone.utc)
+    criado_em = agora.isoformat()
+    expira_em = (
+        agora + timedelta(minutes=validade_minutos)
+    ).isoformat()
+
+    with conexao_segura() as banco:
+        # Invalida tokens anteriores ainda não utilizados
+        # para a mesma conta.
+        banco.execute("""
+            UPDATE tokens_redefinicao_senha
+            SET usado_em = ?
+            WHERE tipo_conta = ?
+              AND id_conta = ?
+              AND usado_em IS NULL
+        """, (criado_em, tipo_conta, id_conta))
+
+        banco.execute("""
+            INSERT INTO tokens_redefinicao_senha (
+                tipo_conta,
+                id_conta,
+                token_hash,
+                criado_em,
+                expira_em
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            tipo_conta,
+            id_conta,
+            token_hash,
+            criado_em,
+            expira_em
+        ))
+
+
+def redefinir_senha_com_token(
+    token_hash,
+    nova_senha_hash
+):
+    """
+    Atualiza a senha somente se o token existir,
+    estiver dentro do prazo e não tiver sido utilizado.
+    O token é consumido na mesma transação.
+    """
+
+    agora = datetime.now(timezone.utc).isoformat()
+
+    with conexao_segura() as banco:
+        token = banco.execute("""
+            SELECT
+                id_token,
+                tipo_conta,
+                id_conta,
+                expira_em
+            FROM tokens_redefinicao_senha
+            WHERE token_hash = ?
+              AND usado_em IS NULL
+        """, (token_hash,)).fetchone()
+
+        if token is None:
+            return False
+
+        if token["expira_em"] <= agora:
+            banco.execute("""
+                UPDATE tokens_redefinicao_senha
+                SET usado_em = ?
+                WHERE id_token = ?
+            """, (agora, token["id_token"]))
+
+            return False
+
+        if token["tipo_conta"] == "cliente":
+            cursor = banco.execute("""
+                UPDATE contas_clientes
+                SET senha_hash = ?
+                WHERE id_conta = ?
+            """, (
+                nova_senha_hash,
+                token["id_conta"]
+            ))
+
+        elif token["tipo_conta"] == "admin":
+            cursor = banco.execute("""
+                UPDATE administradores
+                SET senha_hash = ?
+                WHERE id_admin = ?
+            """, (
+                nova_senha_hash,
+                token["id_conta"]
+            ))
+
+        else:
+            return False
+
+        if cursor.rowcount != 1:
+            return False
+
+        banco.execute("""
+            UPDATE tokens_redefinicao_senha
+            SET usado_em = ?
+            WHERE id_token = ?
+              AND usado_em IS NULL
+        """, (agora, token["id_token"]))
+
+        return True
+
+# ==================================================
+# INICIALIZAÇÃO DIRETA DO BANCO
+# ==================================================
+
+if __name__ == "__main__":
+    criar_banco()
+    print("Banco de dados criado ou atualizado com sucesso.")

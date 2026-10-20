@@ -1,0 +1,198 @@
+
+{% extends "loja_base.html" %}
+
+{% block title %}Criar minha conta{% endblock %}
+
+{% block content %}
+
+<section class="cadastro-container">
+
+    <div class="cadastro-card">
+
+        <div class="cadastro-cabecalho">
+            <div class="cadastro-icone">👤</div>
+
+            <h1>Criar minha conta</h1>
+
+            <p>
+                Cadastre-se para aproveitar melhor nossa loja
+                e acompanhar seus pedidos.
+            </p>
+        </div>
+
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+            {% if mensagens %}
+                <div class="cadastro-mensagens">
+                    {% for categoria, mensagem in mensagens %}
+                        <div class="mensagem mensagem-{{ categoria }}">
+                            {{ mensagem }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form
+            action="{{ url_for('cadastro_cliente') }}"
+            method="POST"
+            class="cadastro-form"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="campo">
+                <label for="nome_cliente">Nome completo</label>
+
+                <input
+                    type="text"
+                    id="nome_cliente"
+                    name="nome_cliente"
+                    placeholder="Digite seu nome completo"
+                    value="{{ request.form.get('nome_cliente', '') }}"
+                    autocomplete="name"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="telefone">Telefone</label>
+
+                <input
+                    type="tel"
+                    id="telefone"
+                    name="telefone"
+                    placeholder="(11) 99999-9999"
+                    value="{{ request.form.get('telefone', '') }}"
+                    autocomplete="tel"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="cpf">CPF</label>
+
+                <input
+                    type="text"
+                    id="cpf"
+                    name="cpf"
+                    placeholder="000.000.000-00"
+                    value="{{ request.form.get('cpf', '') }}"
+                    inputmode="numeric"
+                    maxlength="14"
+                    autocomplete="off"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="cep">CEP</label>
+
+                <input
+                    type="text"
+                    id="cep"
+                    name="cep"
+                    placeholder="00000-000"
+                    value="{{ request.form.get('cep', '') }}"
+                    inputmode="numeric"
+                    maxlength="9"
+                    autocomplete="postal-code"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="endereco">Endereço completo</label>
+
+                <input
+                    type="text"
+                    id="endereco"
+                    name="endereco"
+                    placeholder="Rua, número, bairro e complemento"
+                    value="{{ request.form.get('endereco', '') }}"
+                    autocomplete="street-address"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="cadastro-botao">
+                Criar minha conta
+            </button>
+
+        </form>
+
+        <div class="cadastro-rodape">
+            <p>
+                Já possui uma conta?
+                <a href="{{ url_for('login_cliente') }}">
+                    Faça login
+                </a>
+            </p>
+        </div>
+
+    </div>
+
+</section>
+
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const cpf = document.getElementById("cpf");
+        const cep = document.getElementById("cep");
+        const telefone = document.getElementById("telefone");
+
+        cpf.addEventListener("input", function () {
+            let valor = cpf.value.replace(/\D/g, "").slice(0, 11);
+
+            valor = valor.replace(
+                /^(\d{3})(\d)/,
+                "$1.$2"
+            );
+
+            valor = valor.replace(
+                /^(\d{3})\.(\d{3})(\d)/,
+                "$1.$2.$3"
+            );
+
+            valor = valor.replace(
+                /^(\d{3})\.(\d{3})\.(\d{3})(\d)/,
+                "$1.$2.$3-$4"
+            );
+
+            cpf.value = valor;
+        });
+
+        cep.addEventListener("input", function () {
+            let valor = cep.value.replace(/\D/g, "").slice(0, 8);
+
+            if (valor.length > 5) {
+                valor = valor.slice(0, 5) + "-" + valor.slice(5);
+            }
+
+            cep.value = valor;
+        });
+
+        telefone.addEventListener("input", function () {
+            let valor = telefone.value.replace(/\D/g, "").slice(0, 11);
+
+            if (valor.length > 10) {
+                valor = valor.replace(
+                    /^(\d{2})(\d{5})(\d{4})$/,
+                    "($1) $2-$3"
+                );
+            } else if (valor.length > 6) {
+                valor = valor.replace(
+                    /^(\d{2})(\d{4})(\d{0,4})$/,
+                    "($1) $2-$3"
+                );
+            } else if (valor.length > 2) {
+                valor = valor.replace(
+                    /^(\d{2})(\d+)$/,
+                    "($1) $2"
+                );
+            }
+
+            telefone.value = valor;
+        });
+    });
+</script>
+
+{% endblock %}

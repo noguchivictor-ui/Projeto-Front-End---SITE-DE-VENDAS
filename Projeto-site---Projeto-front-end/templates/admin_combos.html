@@ -61,6 +61,11 @@
                 action="{{ url_for('admin_alterar_status_combo', id_combo=combo['id_combo']) }}"
                 method="POST"
             >
+                <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
                 <button type="submit" class="btn btn-secundario">
                     {% if combo['ativo'] %}
                         Inativar
@@ -75,6 +80,11 @@
                 method="POST"
                 onsubmit="return confirm('Tem certeza que deseja excluir este combo?')"
             >
+            <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
                 <button type="submit" class="btn btn-perigo">
                     Excluir
                 </button>

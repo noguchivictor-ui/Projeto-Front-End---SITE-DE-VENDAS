@@ -647,3 +647,309 @@ button:disabled,
     color: var(--tinta-suave);
     font-size: .9rem;
 }
+
+.hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 2rem;
+}
+
+.hero-midia {
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.hero-logo {
+    max-width: 150px;
+    height: auto;
+    object-fit: contain;
+    /* Adiciona cantos suaves/suavemente arredondados */
+    border-radius: 12px; 
+}
+
+
+/* Marca e logo da loja */
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    text-decoration: none;
+}
+
+.marca-logo {
+    display: block;
+    flex-shrink: 0;
+    max-height: 64px;
+    height: auto;
+    object-fit: contain;
+}
+
+/* Proporções do logo */
+.marca-logo.proporcao-quadrado {
+    width: 64px;
+    aspect-ratio: 1 / 1;
+}
+
+.marca-logo.proporcao-horizontal {
+    width: 96px;
+    aspect-ratio: 3 / 2;
+}
+
+.marca-logo.proporcao-vertical {
+    width: 43px;
+    aspect-ratio: 2 / 3;
+}
+
+.marca-logo.proporcao-panoramico {
+    width: 114px;
+    aspect-ratio: 16 / 9;
+}
+
+/* Ajuste para celulares */
+@media (max-width: 600px) {
+    .marca-logo {
+        max-height: 46px;
+    }
+
+    .marca-logo.proporcao-quadrado {
+        width: 46px;
+    }
+
+    .marca-logo.proporcao-horizontal {
+        width: 69px;
+    }
+
+    .marca-logo.proporcao-vertical {
+        width: 31px;
+    }
+
+    .marca-logo.proporcao-panoramico {
+        width: 82px;
+    }
+}
+
+
+/* =========================================
+   ÁREA DE LOGIN DO CLIENTE
+========================================= */
+
+.area-login-cliente {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+
+    padding: 22px 28px;
+    margin-bottom: 28px;
+
+    background: #ffffff;
+    border: 1px solid #e3d6c8;
+    border-radius: 14px;
+
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.login-cliente-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.login-cliente-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+
+    background: #f3e8dc;
+    border-radius: 50%;
+
+    font-size: 24px;
+}
+
+.login-cliente-info h2 {
+    margin: 0 0 5px;
+
+    color: #422b20;
+    font-size: 19px;
+}
+
+.login-cliente-info p {
+    margin: 0;
+
+    color: #6f6259;
+    font-size: 14px;
+}
+
+.login-cliente-acoes {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.botao-login-cliente,
+.botao-cadastro-cliente {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 42px;
+    padding: 10px 22px;
+
+    border: 1px solid #69432e;
+    border-radius: 8px;
+
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.botao-login-cliente {
+    background: #69432e;
+    color: #ffffff;
+}
+
+.botao-login-cliente:hover {
+    background: #4b2e20;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.botao-cadastro-cliente {
+    background: #ffffff;
+    color: #69432e;
+}
+
+.botao-cadastro-cliente:hover {
+    background: #f8f0e8;
+    color: #4b2e20;
+}
+
+.botao-sair {
+    flex-shrink: 0;
+}
+
+/* Responsividade */
+@media (max-width: 600px) {
+
+    .area-login-cliente {
+        align-items: flex-start;
+        padding: 18px;
+    }
+
+    .login-cliente-info {
+        align-items: flex-start;
+    }
+
+    .login-cliente-acoes {
+        width: 100%;
+    }
+
+    .login-cliente-acoes a {
+        flex: 1;
+        text-align: center;
+    }
+
+    .botao-sair {
+        width: 100%;
+    }
+
+}
+
+/* =========================================
+   ACESSO À CONTA NO CABEÇALHO
+========================================= */
+
+.conta-cliente-topo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.conta-cliente-saudacao {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.atalho-conta,
+.atalho-cadastro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    padding: 10px 14px;
+    border-radius: 8px;
+
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.atalho-conta {
+    color: #ffffff;
+    background: #69432e;
+    border: 1px solid #69432e;
+}
+
+.atalho-conta:hover {
+    background: #4b2e20;
+    color: #ffffff;
+}
+
+.atalho-cadastro {
+    color: #69432e;
+    background: #ffffff;
+    border: 1px solid #69432e;
+}
+
+.atalho-cadastro:hover {
+    background: #f3e8dc;
+    color: #4b2e20;
+}
+
+/* Ajustes para telas menores */
+@media (max-width: 900px) {
+    .topo-interno {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .conta-cliente-topo {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 600px) {
+    .conta-cliente-saudacao {
+        max-width: 120px;
+        overflow-wrap: anywhere;
+    }
+
+    .atalho-conta,
+    .atalho-cadastro {
+        padding: 9px 10px;
+        font-size: 12px;
+    }
+}

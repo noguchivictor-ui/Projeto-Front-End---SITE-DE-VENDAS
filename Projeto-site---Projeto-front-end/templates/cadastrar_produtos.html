@@ -16,7 +16,11 @@
 
         <form method="POST" class="formulario-produto" enctype="multipart/form-data">
 
-
+            <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
             <div class="campo">
                 <label for="nome_produto">Nome do produto</label>
                 <input

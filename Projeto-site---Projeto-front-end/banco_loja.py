@@ -1,140 +1,490 @@
-"""
-Funções de banco usadas pela loja (visão do cliente).
 
-Ficam num módulo separado para não mexer no seu banco.py. Ajuste só as
-constantes abaixo para bater com o seu banco.
-
-SUPOSIÇÕES:
-  produtos     (id_produto, nome_produto, descricao, preco, estoque, imagem)
-  clientes     (id_cliente, nome_cliente, telefone, cpf, cep, endereco)
-  pedidos      (id_pedido, cliente_id, data_pedido, status, valor_total)
-  itens_pedido (id_item, pedido_id, produto_id, quantidade, preco_unitario, desconto)
-"""
+import os
 import sqlite3
 from datetime import datetime
 
-DB_PATH = "banco.db"            # <- mesmo arquivo que o banco.py usa
+
+# ============================================================
+# CONFIGURAÇÃO DO BANCO DE DADOS
+# ============================================================
+
+# Usa o mesmo arquivo loja.db que fica na pasta do projeto.
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "loja.db")
+
 T_PRODUTOS = "produtos"
 T_CLIENTES = "clientes"
-T_PEDIDOS = "pedidos"
-T_ITENS = "itens_pedido"
+T_PEDIDOS = "pedido"
+T_ITENS = "itens_pedidos"
 
+
+# ============================================================
+# CONEXÃO E AUXILIARES
+# ============================================================
 
 def _conectar():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
+def _colunas_tabela(conn, tabela):
+    """Retorna os nomes das colunas de uma tabela."""
+    resultado = conn.execute(
+        f"PRAGMA table_info({tabela})"
+    ).fetchall()
+
+    return {linha["name"] for linha in resultado}
+
+
+def _validar_dados_cliente(dados):
+    """Verifica se os dados necessários para a compra foram informados."""
+    campos = (
+        "nome_cliente",
+        "telefone",
+        "cpf",
+        "cep",
+        "endereco",
+    )
+
+    for campo in campos:
+        valor = dados.get(campo)
+
+        if valor is None or not str(valor).strip():
+            raise ValueError(
+                f"O campo {campo.replace('_', ' ')} é obrigatório."
+            )
+
+
+def _normalizar_itens(itens):
+    """
+    Valida e agrupa os itens recebidos.
+
+    Formato esperado:
+        [(id_produto, quantidade), ...]
+    """
+    if not itens:
+        raise ValueError("O carrinho está vazio.")
+
+    itens_agrupados = {}
+
+    for item in itens:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise ValueError("Um item do carrinho é inválido.")
+
+        id_produto, quantidade = item
+
+        try:
+            id_produto = int(id_produto)
+            quantidade = int(quantidade)
+        except (TypeError, ValueError):
+            raise ValueError("Produto ou quantidade inválidos.")
+
+        if id_produto <= 0:
+            raise ValueError("O produto informado é inválido.")
+
+        if quantidade <= 0:
+            raise ValueError("A quantidade precisa ser maior que zero.")
+
+        itens_agrupados[id_produto] = (
+            itens_agrupados.get(id_produto, 0) + quantidade
+        )
+
+    return list(itens_agrupados.items())
+
+
+# ============================================================
+# FINALIZAR COMPRA
+# ============================================================
+
 def finalizar_compra(dados, itens):
     """
-    Cria cliente (se o CPF for novo), pedido, itens e baixa o estoque,
-    tudo numa única transação. Os preços e o total vêm do banco, nunca do formulário.
+    Cria ou atualiza o cliente, registra o pedido e seus itens,
+    calcula os preços a partir do banco e baixa o estoque.
 
-    dados: dict com nome_cliente, telefone, cpf, cep, endereco
-    itens: lista de (id_produto, quantidade)
-    Devolve o id do pedido. Levanta ValueError se faltar estoque.
+    Tudo acontece em uma única transação.
+
+    Parâmetros:
+        dados: dicionário com nome_cliente, telefone, cpf, cep e endereco.
+        itens: lista de tuplas (id_produto, quantidade).
+
+    Retorno:
+        ID do pedido criado.
+
+    Levanta ValueError se os dados, produtos ou estoques forem inválidos.
     """
+
+    if not isinstance(dados, dict):
+        raise ValueError("Os dados do cliente são inválidos.")
+
+    _validar_dados_cliente(dados)
+    itens_normalizados = _normalizar_itens(itens)
+
     conn = _conectar()
+
     try:
-        conn.execute("BEGIN")
+        # Inicia uma transação de escrita para evitar compras concorrentes
+        # consumirem o mesmo estoque disponível.
+        conn.execute("BEGIN IMMEDIATE")
+
+        colunas_produtos = _colunas_tabela(conn, T_PRODUTOS)
+        colunas_clientes = _colunas_tabela(conn, T_CLIENTES)
+
+        # Verifica se o banco possui as colunas esperadas.
+        colunas_obrigatorias_produtos = {
+            "id_produto",
+            "nome_produto",
+            "preco",
+            "estoque",
+        }
+
+        if not colunas_obrigatorias_produtos.issubset(colunas_produtos):
+            raise RuntimeError(
+                "A tabela produtos não possui todas as colunas necessárias."
+            )
+
+        colunas_obrigatorias_clientes = {
+            "id_cliente",
+            "nome_cliente",
+            "cpf",
+            "telefone",
+            "cep",
+            "endereco",
+        }
+
+        if not colunas_obrigatorias_clientes.issubset(colunas_clientes):
+            raise RuntimeError(
+                "A tabela clientes não possui todas as colunas necessárias."
+            )
+
+        # ----------------------------------------------------
+        # 1. Localizar ou cadastrar o cliente pelo CPF
+        # ----------------------------------------------------
+
+        cpf = str(dados["cpf"]).strip()
 
         cliente = conn.execute(
-            f"SELECT id_cliente FROM {T_CLIENTES} WHERE cpf = ?", (dados["cpf"],)
+            f"""
+            SELECT id_cliente
+            FROM {T_CLIENTES}
+            WHERE cpf = ?
+            """,
+            (cpf,),
         ).fetchone()
+
+        nome_cliente = str(dados["nome_cliente"]).strip()
+        telefone = str(dados["telefone"]).strip()
+        cep = str(dados["cep"]).strip()
+        endereco = str(dados["endereco"]).strip()
 
         if cliente:
             id_cliente = cliente["id_cliente"]
+
             conn.execute(
-                f"UPDATE {T_CLIENTES} SET nome_cliente=?, telefone=?, cep=?, endereco=? "
-                "WHERE id_cliente=?",
-                (dados["nome_cliente"], dados["telefone"], dados["cep"],
-                 dados["endereco"], id_cliente),
+                f"""
+                UPDATE {T_CLIENTES}
+                SET nome_cliente = ?,
+                    telefone = ?,
+                    cep = ?,
+                    endereco = ?
+                WHERE id_cliente = ?
+                """,
+                (
+                    nome_cliente,
+                    telefone,
+                    cep,
+                    endereco,
+                    id_cliente,
+                ),
             )
+
         else:
-            id_cliente = conn.execute(
-                f"INSERT INTO {T_CLIENTES} (nome_cliente, telefone, cpf, cep, endereco) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (dados["nome_cliente"], dados["telefone"], dados["cpf"],
-                 dados["cep"], dados["endereco"]),
-            ).lastrowid
+            cursor_cliente = conn.execute(
+                f"""
+                INSERT INTO {T_CLIENTES}
+                    (nome_cliente, telefone, cpf, cep, endereco)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    nome_cliente,
+                    telefone,
+                    cpf,
+                    cep,
+                    endereco,
+                ),
+            )
 
-        linhas, total = [], 0.0
-        for id_produto, quantidade in itens:
-            p = conn.execute(
-                f"SELECT * FROM {T_PRODUTOS} WHERE id_produto = ?", (id_produto,)
+            id_cliente = cursor_cliente.lastrowid
+
+        # ----------------------------------------------------
+        # 2. Validar os produtos e calcular o total
+        # ----------------------------------------------------
+
+        linhas_pedido = []
+        total = 0.0
+
+        for id_produto, quantidade in itens_normalizados:
+            produto = conn.execute(
+                f"""
+                SELECT *
+                FROM {T_PRODUTOS}
+                WHERE id_produto = ?
+                """,
+                (id_produto,),
             ).fetchone()
-            if p is None:
-                raise ValueError("Um dos produtos do carrinho não existe mais.")
-            if quantidade > p["estoque"]:
+
+            if produto is None:
                 raise ValueError(
-                    f"Estoque insuficiente para {p['nome_produto']} "
-                    f"(restam {p['estoque']})."
+                    "Um dos produtos do carrinho não existe mais."
                 )
-            linhas.append((p["id_produto"], quantidade, p["preco"]))
-            total += p["preco"] * quantidade
 
-        id_pedido = conn.execute(
-            f"INSERT INTO {T_PEDIDOS} (cliente_id, data_pedido, status, valor_total) "
-            "VALUES (?, ?, ?, ?)",
-            (id_cliente, datetime.now().strftime("%d/%m/%Y %H:%M"), "Pendente", total),
-        ).lastrowid
+            # Produtos inativos não podem ser comprados.
+            if (
+                "ativo" in colunas_produtos
+                and produto["ativo"] != 1
+            ):
+                raise ValueError(
+                    f'O produto "{produto["nome_produto"]}" '
+                    "está indisponível."
+                )
 
-        for id_produto, quantidade, preco in linhas:
-            conn.execute(
-                f"INSERT INTO {T_ITENS} (pedido_id, produto_id, quantidade, preco_unitario, desconto) "
-                "VALUES (?, ?, ?, ?, 0)",
-                (id_pedido, id_produto, quantidade, preco),
+            estoque = produto["estoque"]
+
+            if estoque is None or quantidade > estoque:
+                raise ValueError(
+                    f'Estoque insuficiente para '
+                    f'"{produto["nome_produto"]}". '
+                    f"Disponível: {estoque or 0}."
+                )
+
+            preco = float(produto["preco"])
+
+            if preco < 0:
+                raise ValueError(
+                    f'O preço do produto "{produto["nome_produto"]}" '
+                    "é inválido."
+                )
+
+            # Se houver preço promocional válido, utiliza-o.
+            if "preco_promocional" in colunas_produtos:
+                preco_promocional = produto["preco_promocional"]
+
+                if (
+                    preco_promocional is not None
+                    and float(preco_promocional) > 0
+                    and float(preco_promocional) < preco
+                ):
+                    preco = float(preco_promocional)
+
+            subtotal = preco * quantidade
+            total += subtotal
+
+            linhas_pedido.append(
+                {
+                    "id_produto": id_produto,
+                    "nome_produto": produto["nome_produto"],
+                    "quantidade": quantidade,
+                    "preco_unitario": preco,
+                    "subtotal": subtotal,
+                }
             )
-            conn.execute(
-                f"UPDATE {T_PRODUTOS} SET estoque = estoque - ? WHERE id_produto = ?",
-                (quantidade, id_produto),
+
+        # ----------------------------------------------------
+        # 3. Criar o pedido
+        # ----------------------------------------------------
+
+        cursor_pedido = conn.execute(
+            f"""
+            INSERT INTO {T_PEDIDOS}
+                (cliente_id, data_pedido, status, valor_total)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                id_cliente,
+                datetime.now().strftime("%d/%m/%Y %H:%M"),
+                "Pendente",
+                round(total, 2),
+            ),
+        )
+
+        id_pedido = cursor_pedido.lastrowid
+
+        # ----------------------------------------------------
+        # 4. Registrar os itens e atualizar o estoque
+        # ----------------------------------------------------
+
+        colunas_itens = _colunas_tabela(conn, T_ITENS)
+
+        obrigatorias_itens = {
+            "pedido_id",
+            "produto_id",
+            "quantidade",
+            "preco_unitario",
+        }
+
+        if not obrigatorias_itens.issubset(colunas_itens):
+            raise RuntimeError(
+                "A tabela itens_pedidos não possui todas "
+                "as colunas necessárias."
             )
 
+        for item in linhas_pedido:
+            if "desconto" in colunas_itens:
+                conn.execute(
+                    f"""
+                    INSERT INTO {T_ITENS}
+                        (
+                            pedido_id,
+                            produto_id,
+                            quantidade,
+                            preco_unitario,
+                            desconto
+                        )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        id_pedido,
+                        item["id_produto"],
+                        item["quantidade"],
+                        item["preco_unitario"],
+                        0,
+                    ),
+                )
+            else:
+                conn.execute(
+                    f"""
+                    INSERT INTO {T_ITENS}
+                        (
+                            pedido_id,
+                            produto_id,
+                            quantidade,
+                            preco_unitario
+                        )
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        id_pedido,
+                        item["id_produto"],
+                        item["quantidade"],
+                        item["preco_unitario"],
+                    ),
+                )
+
+            # A condição protege o estoque mesmo se houver alteração
+            # inesperada durante a operação.
+            cursor_estoque = conn.execute(
+                f"""
+                UPDATE {T_PRODUTOS}
+                SET estoque = estoque - ?
+                WHERE id_produto = ?
+                  AND estoque >= ?
+                """,
+                (
+                    item["quantidade"],
+                    item["id_produto"],
+                    item["quantidade"],
+                ),
+            )
+
+            if cursor_estoque.rowcount != 1:
+                raise ValueError(
+                    f'O estoque de "{item["nome_produto"]}" '
+                    "mudou durante a compra. Tente novamente."
+                )
+
+        # Confirma cliente, pedido, itens e estoque de uma só vez.
         conn.commit()
+
         return id_pedido
+
     except Exception:
         conn.rollback()
         raise
+
     finally:
         conn.close()
 
+
+# ============================================================
+# LISTAR PEDIDOS DE UM CLIENTE
+# ============================================================
 
 def listar_pedidos_por_cpf(cpf):
+    """Lista os pedidos associados ao CPF informado."""
+
     conn = _conectar()
+
     try:
         return conn.execute(
-            f"SELECT p.* FROM {T_PEDIDOS} p "
-            f"JOIN {T_CLIENTES} c ON c.id_cliente = p.cliente_id "
-            "WHERE c.cpf = ? ORDER BY p.id_pedido DESC",
-            (cpf,),
+            f"""
+            SELECT p.*
+            FROM {T_PEDIDOS} p
+            JOIN {T_CLIENTES} c
+                ON c.id_cliente = p.cliente_id
+            WHERE c.cpf = ?
+            ORDER BY p.id_pedido DESC
+            """,
+            (str(cpf).strip(),),
         ).fetchall()
+
     finally:
         conn.close()
 
+
+# ============================================================
+# BUSCAR UM PEDIDO PERTENCENTE AO CLIENTE
+# ============================================================
 
 def buscar_pedido_do_cliente(id_pedido, cpf):
-    """Só devolve o pedido se ele pertencer ao CPF informado."""
+    """
+    Retorna o pedido somente se ele pertencer ao CPF informado.
+    """
+
     conn = _conectar()
+
     try:
         return conn.execute(
-            f"SELECT p.* FROM {T_PEDIDOS} p "
-            f"JOIN {T_CLIENTES} c ON c.id_cliente = p.cliente_id "
-            "WHERE p.id_pedido = ? AND c.cpf = ?",
-            (id_pedido, cpf),
+            f"""
+            SELECT p.*
+            FROM {T_PEDIDOS} p
+            JOIN {T_CLIENTES} c
+                ON c.id_cliente = p.cliente_id
+            WHERE p.id_pedido = ?
+              AND c.cpf = ?
+            """,
+            (
+                id_pedido,
+                str(cpf).strip(),
+            ),
         ).fetchone()
+
     finally:
         conn.close()
 
 
+# ============================================================
+# LISTAR ITENS DO PEDIDO COM NOME DOS PRODUTOS
+# ============================================================
+
 def listar_itens_com_nome(id_pedido):
+    """Lista os itens do pedido junto com os nomes dos produtos."""
+
     conn = _conectar()
+
     try:
         return conn.execute(
-            f"SELECT i.*, pr.nome_produto FROM {T_ITENS} i "
-            f"LEFT JOIN {T_PRODUTOS} pr ON pr.id_produto = i.produto_id "
-            "WHERE i.pedido_id = ?",
+            f"""
+            SELECT
+                i.*,
+                pr.nome_produto
+            FROM {T_ITENS} i
+            LEFT JOIN {T_PRODUTOS} pr
+                ON pr.id_produto = i.produto_id
+            WHERE i.pedido_id = ?
+            ORDER BY i.rowid
+            """,
             (id_pedido,),
         ).fetchall()
+
     finally:
         conn.close()

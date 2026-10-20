@@ -1,68 +1,238 @@
+
 {% extends "base.html" %}
+
 {% block title %}Aparência da loja{% endblock %}
 
 {% block content %}
 
 <div class="titulo-pagina">
     <h1>🎨 Aparência da loja</h1>
-    <p>Troque o logo, a imagem de destaque e os textos que o cliente vê no início do site.</p>
+    <p>
+        Altere a imagem de destaque, sua proporção e os textos
+        exibidos na página inicial da loja.
+    </p>
 </div>
 
 <div class="cadastro-container">
-<div class="cadastro-card">
+    <div class="cadastro-card">
 
-<form method="POST" enctype="multipart/form-data" class="formulario-produto">
+        <form
+            method="POST"
+            enctype="multipart/form-data"
+            class="formulario-produto"
+        >
+            <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
+            <!-- Nome da loja -->
+            <div class="campo">
+                <label for="nome_loja">Nome da loja</label>
 
-    <div class="campo">
-        <label for="nome_loja">Nome da loja</label>
-        <input type="text" id="nome_loja" name="nome_loja" value="{{ config.nome_loja }}" required>
+                <input
+                    type="text"
+                    id="nome_loja"
+                    name="nome_loja"
+                    value="{{ config.nome_loja }}"
+                    required
+                >
+            </div>
+
+
+            <!-- IMAGEM INFERIOR DO BANNER -->
+            <div class="campo">
+                <h2>Imagem de destaque</h2>
+
+                <label for="banner_imagem">
+                    Escolha a imagem
+                </label>
+
+                <div class="previa-logo-container">
+                    <img
+                        id="previa-banner"
+                        {% if config.banner_imagem %}
+                            src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
+                        {% endif %}
+                        alt="Prévia da imagem de destaque"
+                        class="previa-imagem proporcao-{{ config.banner_proporcao|default('panoramico') }}"
+                        {% if not config.banner_imagem %}
+                            style="display: none;"
+                        {% endif %}
+                    >
+                </div>
+
+                {% if config.banner_imagem %}
+                    <label class="check">
+                        <input
+                            type="checkbox"
+                            name="remover_banner"
+                        >
+                        Remover imagem atual
+                    </label>
+                {% endif %}
+
+                <input
+                    type="file"
+                    id="banner_imagem"
+                    name="banner_imagem"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
+
+                <small>
+                    Esta imagem será exibida na área de destaque da página inicial.
+                </small>
+            </div>
+
+
+            <!-- PROPORÇÃO DA IMAGEM -->
+            <div class="campo">
+                <label for="banner_proporcao">
+                    Proporção da imagem de destaque
+                </label>
+
+                <select
+                    id="banner_proporcao"
+                    name="banner_proporcao"
+                    required
+                >
+                    <option
+                        value="quadrado"
+                        {% if config.banner_proporcao|default('panoramico') == 'quadrado' %}selected{% endif %}
+                    >
+                        Quadrado (1:1)
+                    </option>
+
+                    <option
+                        value="horizontal"
+                        {% if config.banner_proporcao|default('panoramico') == 'horizontal' %}selected{% endif %}
+                    >
+                        Horizontal (3:2)
+                    </option>
+
+                    <option
+                        value="vertical"
+                        {% if config.banner_proporcao|default('panoramico') == 'vertical' %}selected{% endif %}
+                    >
+                        Vertical (2:3)
+                    </option>
+
+                    <option
+                        value="panoramico"
+                        {% if config.banner_proporcao|default('panoramico') == 'panoramico' %}selected{% endif %}
+                    >
+                        Panorâmico (16:9)
+                    </option>
+                </select>
+
+                <small>
+                    A proporção altera o formato de exibição da imagem,
+                    sem modificar o arquivo original.
+                </small>
+            </div>
+
+
+            <!-- TÍTULO -->
+            <div class="campo">
+                <label for="banner_titulo">Título da loja</label>
+
+                <input
+                    type="text"
+                    id="banner_titulo"
+                    name="banner_titulo"
+                    value="{{ config.banner_titulo }}"
+                >
+            </div>
+
+
+            <!-- TEXTO -->
+            <div class="campo">
+                <label for="banner_texto">Texto sobre a loja</label>
+
+                <textarea
+                    id="banner_texto"
+                    name="banner_texto"
+                    rows="3"
+                >{{ config.banner_texto }}</textarea>
+            </div>
+
+
+            <!-- BOTÕES -->
+            <div class="botoes-formulario">
+                <button type="submit" class="botao-cadastrar">
+                    Salvar alterações
+                </button>
+
+                <a
+                    href="{{ url_for('index') }}"
+                    class="botao-voltar"
+                    target="_blank"
+                >
+                    Ver loja
+                </a>
+            </div>
+
+        </form>
+
     </div>
-
-    <div class="campo">
-        <label for="logo">Logo (aparece no topo do site)</label>
-        {% if config.logo %}
-            <img src="{{ url_for('static', filename='imagens/' ~ config.logo) }}"
-                 alt="Logo atual" class="previa-imagem previa-logo">
-            <label class="check"><input type="checkbox" name="remover_logo"> Remover logo atual</label>
-        {% endif %}
-        <input type="file" id="logo" name="logo" accept=".jpg,.jpeg,.png,.webp">
-        <small>JPG, PNG ou WEBP. Fundo transparente (PNG) fica melhor.</small>
-    </div>
-
-    <div class="campo">
-        <label class="check">
-            <input type="checkbox" name="mostrar_nome" {% if config.mostrar_nome == '1' %}checked{% endif %}>
-            Mostrar o nome da loja ao lado do logo
-        </label>
-    </div>
-
-    <div class="campo">
-        <label for="banner_imagem">Imagem de destaque (início do site)</label>
-        {% if config.banner_imagem %}
-            <img src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
-                 alt="Imagem de destaque atual" class="previa-imagem">
-            <label class="check"><input type="checkbox" name="remover_banner"> Remover imagem atual</label>
-        {% endif %}
-        <input type="file" id="banner_imagem" name="banner_imagem" accept=".jpg,.jpeg,.png,.webp">
-        <small>Sem imagem de destaque, o site mostra o logo (ou um ícone) no lugar.</small>
-    </div>
-
-    <div class="campo">
-        <label for="banner_titulo">Título do início</label>
-        <input type="text" id="banner_titulo" name="banner_titulo" value="{{ config.banner_titulo }}">
-    </div>
-
-    <div class="campo">
-        <label for="banner_texto">Texto do início</label>
-        <textarea id="banner_texto" name="banner_texto" rows="3">{{ config.banner_texto }}</textarea>
-    </div>
-
-    <div class="botoes-formulario">
-        <button type="submit" class="botao-cadastrar">Salvar</button>
-        <a href="{{ url_for('index') }}" class="botao-voltar" target="_blank">Ver loja</a>
-    </div>
-</form>
-
 </div>
-</div>
+
+
+<!-- Pré-visualização da imagem e da proporção -->
+<script>
+    const campoImagem = document.getElementById("banner_imagem");
+    const previaBanner = document.getElementById("previa-banner");
+    const seletorProporcao = document.getElementById("banner_proporcao");
+
+    function atualizarProporcao() {
+        const proporcoes = [
+            "proporcao-quadrado",
+            "proporcao-horizontal",
+            "proporcao-vertical",
+            "proporcao-panoramico"
+        ];
+
+        previaBanner.classList.remove(...proporcoes);
+        previaBanner.classList.add(
+            "proporcao-" + seletorProporcao.value
+        );
+    }
+
+    seletorProporcao.addEventListener("change", atualizarProporcao);
+
+    campoImagem.addEventListener("change", function () {
+        const arquivo = campoImagem.files[0];
+
+        if (!arquivo) {
+            return;
+        }
+
+        const formatosPermitidos = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!formatosPermitidos.includes(arquivo.type)) {
+            alert("Selecione uma imagem JPG, PNG ou WEBP.");
+            campoImagem.value = "";
+            return;
+        }
+
+        if (previaBanner.dataset.urlTemporaria) {
+            URL.revokeObjectURL(previaBanner.dataset.urlTemporaria);
+        }
+
+        const urlTemporaria = URL.createObjectURL(arquivo);
+
+        previaBanner.src = urlTemporaria;
+        previaBanner.dataset.urlTemporaria = urlTemporaria;
+        previaBanner.style.display = "block";
+
+        atualizarProporcao();
+    });
+
+    atualizarProporcao();
+</script>
+
 {% endblock %}

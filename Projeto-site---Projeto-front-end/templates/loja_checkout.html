@@ -14,7 +14,11 @@
 <div class="carrinho">
 
     <form method="POST" action="{{ url_for('criar_pedido') }}" class="formulario">
-
+        <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
         <label for="nome_cliente">Nome completo</label>
         <input type="text" id="nome_cliente" name="nome_cliente" required
                value="{{ dados.nome_cliente if dados else '' }}">

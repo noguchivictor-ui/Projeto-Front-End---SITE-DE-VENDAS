@@ -74,7 +74,11 @@
                 method="POST"
                 class="form-comprar"
             >
-
+                <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
                 <label
                     for="qtd-combo-{{ c['id_combo'] }}"
                     class="sr-only"

@@ -16,7 +16,11 @@ Editar Produto
     enctype="multipart/form-data"
     class="formulario-produto"
 >
-
+    <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+    >
     <div class="campo-formulario">
         <label for="nome_produto">Nome do produto:</label>
 

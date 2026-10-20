@@ -1,0 +1,127 @@
+
+{% extends "loja_base.html" %}
+
+{% block title %}Login Administrativo{% endblock %}
+
+{% block content %}
+
+<section class="login-admin-container">
+
+    <div class="login-admin-card">
+
+        <div class="login-admin-cabecalho">
+
+            <div class="login-admin-icone">🔐</div>
+
+            <h1>Acesso Administrativo</h1>
+
+            <p>
+                Entre com suas credenciais para acessar
+                o painel de gerenciamento da loja.
+            </p>
+
+        </div>
+
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+            {% if mensagens %}
+                <div class="login-admin-mensagens">
+                    {% for categoria, mensagem in mensagens %}
+                        <div class="login-admin-mensagem mensagem-{{ categoria }}">
+                            {{ mensagem }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form
+            action="{{ url_for('login_admin') }}"
+            method="POST"
+            class="login-admin-form"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="campo">
+                <label for="email">E-mail administrativo</label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Digite seu e-mail"
+                    value="{{ request.form.get('email', '') }}"
+                    autocomplete="username"
+                    required
+                >
+            </div>
+            <br><br>
+
+            <div class="campo">
+                <label for="senha">Senha</label>
+
+                <div class="login-admin-senha">
+                    <input
+                        type="password"
+                        id="senha"
+                        name="senha"
+                        placeholder="Digite sua senha"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        id="mostrarSenha"
+                        class="login-admin-mostrar-senha"
+                        aria-label="Mostrar senha"
+                        aria-pressed="false"
+                    >
+                        Mostrar
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="login-admin-botao">
+                Entrar no painel
+            </button>
+
+        </form>
+
+        <div class="login-admin-rodape">
+
+            <a href="{{ url_for('index') }}" class="login-admin-voltar">
+                ← Voltar para a loja
+            </a>
+
+            <p>
+                Área restrita aos administradores.
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const campoSenha = document.getElementById("senha");
+        const botaoMostrar = document.getElementById("mostrarSenha");
+
+        botaoMostrar.addEventListener("click", function () {
+            const mostrar = campoSenha.type === "password";
+
+            campoSenha.type = mostrar ? "text" : "password";
+            botaoMostrar.textContent = mostrar ? "Ocultar" : "Mostrar";
+            botaoMostrar.setAttribute("aria-pressed", String(mostrar));
+            botaoMostrar.setAttribute(
+                "aria-label",
+                mostrar ? "Ocultar senha" : "Mostrar senha"
+            );
+        });
+    });
+</script>
+
+{% endblock %}

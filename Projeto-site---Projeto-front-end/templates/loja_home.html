@@ -5,107 +5,240 @@
 
 {% block content %}
 
+<!-- Área de login do cliente -->
+<section class="area-login-cliente">
+
+    {% if session.get('cliente_id') %}
+
+        <div class="login-cliente-info">
+            <span class="login-cliente-icone" aria-hidden="true">
+                👤
+            </span>
+
+            <div>
+                <h2>
+                    Olá, {{ session.get('cliente_nome', 'Cliente') }}!
+                </h2>
+
+                <p>
+                    Que bom ter você por aqui.
+                </p>
+            </div>
+        </div>
+
+        <a
+            href="{{ url_for('logout_cliente') }}"
+            class="botao-login-cliente botao-sair"
+        >
+            Sair da conta
+        </a>
+
+    {% else %}
+
+        <div class="login-cliente-info">
+            <span class="login-cliente-icone" aria-hidden="true">
+                👤
+            </span>
+
+            <div>
+                <h2>Entre na sua conta</h2>
+
+                <p>
+                    Acesse sua conta ou cadastre-se para começar.
+                </p>
+            </div>
+        </div>
+
+        <div class="login-cliente-acoes">
+
+            <a
+                href="{{ url_for('login_cliente') }}"
+                class="botao-login-cliente"
+            >
+                Entrar
+            </a>
+
+            <a
+                href="{{ url_for('cadastro_cliente') }}"
+                class="botao-cadastro-cliente"
+            >
+                Criar conta
+            </a>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
 <!-- Banner principal -->
 <section class="hero">
-    <div>
-        <h1>{{ loja.banner_titulo }}</h1>
-        <p>{{ loja.banner_texto }}</p>
-        <div class="hero-acoes">
-            <a href="{{ url_for('produtos') }}" class="btn btn-principal">Ver todos os produtos</a>
-            <a href="{{ url_for('carrinho') }}" class="btn btn-contorno">Abrir carrinho</a>
-        </div>
+
+    <!-- Imagem do banner: independente do logo -->
+    <div class="hero-midia">
+
+        {% if loja.banner_imagem %}
+
+            <img
+                src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
+                alt="Imagem de destaque de {{ loja.nome_loja }}"
+                class="hero-banner-img proporcao-{{ loja.banner_proporcao|default('panoramico') }}"
+            >
+
+        {% else %}
+
+            <div class="hero-selo" aria-hidden="true">🛍️</div>
+
+        {% endif %}
+
     </div>
 
-    <div class="hero-midia">
-        {% if loja.banner_imagem %}
-            <img src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
-                 alt="{{ loja.nome_loja }}">
-        {% elif loja.logo %}
-            <img src="{{ url_for('static', filename='imagens/' ~ loja.logo) }}"
-                 alt="{{ loja.nome_loja }}" class="hero-logo">
-        {% else %}
-            <div class="hero-selo" aria-hidden="true">🛍️</div>
-        {% endif %}
+    <!-- Conteúdo principal do banner -->
+    <div class="hero-conteudo">
+
+        <h1>{{ loja.banner_titulo }}</h1>
+
+        <p>{{ loja.banner_texto }}</p>
+
+        <div class="hero-acoes">
+
+            <a
+                href="{{ url_for('produtos') }}"
+                class="btn btn-principal"
+            >
+                Ver todos os produtos
+            </a>
+
+            <a
+                href="{{ url_for('carrinho') }}"
+                class="btn btn-contorno"
+            >
+                Abrir carrinho
+            </a>
+
+        </div>
+
     </div>
+
 </section>
+
 
 <!-- Combos -->
 {% if combos %}
+
 <section class="bloco-home">
+
     <div class="secao-topo">
         <h2>🎁 Combos</h2>
     </div>
 
     <div class="grade">
+
         {% for c in combos %}
             {% include "_loja_card_combo.html" %}
         {% endfor %}
+
     </div>
+
 </section>
+
 {% endif %}
 
 
 <!-- Promoções -->
 {% if promocoes %}
+
 <section class="bloco-home">
+
     <div class="secao-topo">
         <h2>🏷️ Promoções</h2>
     </div>
 
     <div class="grade">
+
         {% for p in promocoes %}
             {% include "_loja_card_produto.html" %}
         {% endfor %}
+
     </div>
+
 </section>
+
 {% endif %}
 
 
 <!-- Produtos mais vendidos -->
 {% if mais_vendidos %}
+
 <section class="bloco-home">
+
     <div class="secao-topo">
         <h2>🔥 Mais vendidos</h2>
     </div>
 
     <div class="grade">
+
         {% for p in mais_vendidos %}
             {% include "_loja_card_produto.html" %}
         {% endfor %}
+
     </div>
+
 </section>
+
 {% endif %}
 
 
 <!-- Novidades -->
 <section class="bloco-home">
+
     <div class="secao-topo">
+
         <h2>✨ Novidades</h2>
 
-        <a href="{{ url_for('produtos') }}" class="link-simples">
+        <a
+            href="{{ url_for('produtos') }}"
+            class="link-simples"
+        >
             Ver todos
         </a>
+
     </div>
 
     {% if produto %}
+
         <div class="grade">
+
             {% for p in produto %}
                 {% include "_loja_card_produto.html" %}
             {% endfor %}
+
         </div>
+
     {% else %}
+
         <div class="vazio">
+
             <h3>Ainda não há produtos à venda</h3>
-            <p>Volte em breve para conferir as novidades.</p>
+
+            <p>
+                Volte em breve para conferir as novidades.
+            </p>
+
         </div>
+
     {% endif %}
+
 </section>
 
 
 <!-- Informações da loja -->
 <section class="faixa-info">
+
     <div>
         <h3>Estoque em tempo real</h3>
+
         <p>
             Consulte quantas unidades estão disponíveis para cada produto.
         </p>
@@ -113,6 +246,7 @@
 
     <div>
         <h3>Carrinho flexível</h3>
+
         <p>
             Altere quantidades ou remova itens antes de finalizar sua compra.
         </p>
@@ -120,10 +254,12 @@
 
     <div>
         <h3>Acompanhe seu pedido</h3>
+
         <p>
             Consulte o status do seu pedido usando seu CPF.
         </p>
     </div>
+
 </section>
 
 {% endblock %}

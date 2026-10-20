@@ -16,7 +16,11 @@
 
 {% if produto %}
 <form method="POST">
-
+    <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
     <div class="clientes-tabela-container">
         <table class="clientes-tabela">
             <thead>

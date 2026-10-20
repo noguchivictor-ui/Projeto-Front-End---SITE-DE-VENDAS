@@ -94,7 +94,11 @@
                 method="POST"
                 class="form-comprar"
             >
-
+                <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
                 <label
                     for="qtd-{{ p['id_produto'] }}"
                     class="sr-only"

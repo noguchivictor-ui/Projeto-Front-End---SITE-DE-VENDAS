@@ -1,49 +1,117 @@
+
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Loja{% endblock %} · Minha Loja</title>
+
+    <title>{% block title %}Loja{% endblock %} · {{ loja.nome_loja }}</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap"
+        rel="stylesheet"
+    >
+
     <link rel="stylesheet" href="{{ url_for('static', filename='loja.css') }}">
 </head>
+
 <body>
 
 <header class="topo">
     <div class="topo-interno">
-        <a href="{{ url_for('index') }}" class="marca">Minha Loja</a>
 
+        <!-- Marca da loja com logo e proporção configuráveis -->
+        <a href="{{ url_for('index') }}" class="marca">
+            <span class="marca-nome">
+                {{ loja.nome_loja }}
+            </span>
+        </a>
+
+        <!-- Navegação principal -->
         <nav class="menu" aria-label="Navegação principal">
             <a href="{{ url_for('index') }}">Início</a>
             <a href="{{ url_for('produtos') }}">Produtos</a>
             <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
         </nav>
 
-        <a href="{{ url_for('carrinho') }}" class="atalho-carrinho" aria-label="Abrir carrinho">
+        <!-- Carrinho -->
+       
+        <!-- Acesso à conta do cliente -->
+        <div class="conta-cliente-topo">
+
+            {% if session.get('cliente_id') %}
+
+                <span class="conta-cliente-saudacao">
+                    Olá, {{ session.get('cliente_nome', 'Cliente') }}
+                </span>
+
+                <a
+                    href="{{ url_for('logout_cliente') }}"
+                    class="atalho-conta"
+                >
+                    Sair
+                </a>
+
+            {% else %}
+
+                <a
+                    href="{{ url_for('login_cliente') }}"
+                    class="atalho-conta"
+                >
+                    👤 Entrar
+                </a>
+
+                <a
+                    href="{{ url_for('cadastro_cliente') }}"
+                    class="atalho-cadastro"
+                >
+                    Criar conta
+                </a>
+
+            {% endif %}
+
+        </div>
+
+        <!-- Carrinho -->
+        <a
+            href="{{ url_for('carrinho') }}"
+            class="atalho-carrinho"
+            aria-label="Abrir carrinho"
+        >
             🛒 Carrinho
-            {% if qtd_carrinho|default(0) > 0 %}
+
+            {% if qtd_carrinho|default(0)|int > 0 %}
                 <span class="contador">{{ qtd_carrinho }}</span>
             {% endif %}
         </a>
-        <form method="GET" action="{{ url_for('produtos') }}" class="busca-topo" role="search">
-        <label for="q" class="sr-only"></label>
-        <input type="search" id="q" name="q"
-           value="{{ request.args.get('q', '') }}"
-           placeholder="Buscar produtos e combos...">
-        <button type="submit" aria-label="Buscar">🔍</button>
+
+        <!-- Busca -->
+        <form
+            method="GET"
+            action="{{ url_for('produtos') }}"
+            class="busca-topo"
+            role="search"
+        >
+            <label for="q" class="sr-only">
+                Buscar produtos e combos
+            </label>
+
+            <input
+                type="search"
+                id="q"
+                name="q"
+                value="{{ request.args.get('q', '') }}"
+                placeholder="Buscar produtos e combos..."
+            >
+
+            <button type="submit" aria-label="Buscar">
+                🔍
+            </button>
         </form>
-        <a href="{{ url_for('index') }}" class="marca">
-            {% if loja.logo %}
-                <img src="{{ url_for('static', filename='imagens/' ~ loja.logo) }}"
-                     alt="{{ loja.nome_loja if loja.mostrar_nome != '1' else '' }}"
-                     class="marca-logo">
-            {% endif %}
-            {% if not loja.logo or loja.mostrar_nome == '1' %}
-                <span class="marca-nome">{{ loja.nome_loja }}</span>
-            {% endif %}
-        </a>
+
     </div>
 </header>
 
@@ -51,17 +119,18 @@
 
     {% with mensagens = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensagem in mensagens %}
-            <p class="aviso aviso-{{ categoria }}" role="status">{{ mensagem }}</p>
+            <p class="aviso aviso-{{ categoria }}" role="status">
+                {{ mensagem }}
+            </p>
         {% endfor %}
     {% endwith %}
 
     {% block content %}{% endblock %}
 
-    
 </main>
 
 <footer class="rodape">
-    <p>Minha Loja — compre online, receba em casa.</p>
+    <p>{{ loja.nome_loja }} — compre online, receba em casa.</p>
 </footer>
 
 </body>

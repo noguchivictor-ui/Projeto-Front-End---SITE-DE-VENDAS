@@ -12,9 +12,14 @@
            placeholder="CPF (somente números)" value="{{ request.args.get('cpf', '') }}" required>
     <button type="submit" class="btn btn-principal">Consultar</button>
 </form>
-
+        <input
+    type="hidden"
+    name="csrf_token"
+    value="{{ csrf_token() }}"
+>
 {% if request.args.get('cpf') %}
     {% if pedidos %}
+        
         <div class="lista-pedidos">
             {% for pedido in pedidos %}
             <article class="pedido-card">
