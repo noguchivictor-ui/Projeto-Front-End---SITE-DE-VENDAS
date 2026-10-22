@@ -488,3 +488,160 @@ def listar_itens_com_nome(id_pedido):
 
     finally:
         conn.close()
+
+
+# ============================================================
+# CONTAS DOS CLIENTES: CADASTRO E LOGIN
+# ============================================================
+
+T_CONTAS_CLIENTES = "contas_clientes"
+
+
+def criar_tabela_contas_clientes():
+    """Cria a tabela de contas de clientes, se ainda não existir."""
+
+    conn = _conectar()
+
+    try:
+        conn.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {T_CONTAS_CLIENTES} (
+                id_conta INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_id INTEGER NOT NULL UNIQUE,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                senha_hash TEXT NOT NULL,
+                criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (cliente_id)
+                    REFERENCES {T_CLIENTES}(id_cliente)
+                    ON DELETE CASCADE
+            )
+            """
+        )
+        conn.commit()
+
+    finally:
+        conn.close()
+
+
+def buscar_cliente_por_cpf(cpf):
+    """Busca um cliente pelo CPF."""
+
+    conn = _conectar()
+
+    try:
+        return conn.execute(
+            f"""
+            SELECT *
+            FROM {T_CLIENTES}
+            WHERE cpf = ?
+            """,
+            (str(cpf).strip(),),
+        ).fetchone()
+
+    finally:
+        conn.close()
+
+
+def buscar_cliente_por_email(email):
+    """Busca uma conta pelo e-mail e retorna os dados do cliente."""
+
+    criar_tabela_contas_clientes()
+
+    conn = _conectar()
+
+    try:
+        return conn.execute(
+            f"""
+            SELECT
+                cc.id_conta,
+                cc.email,
+                cc.senha_hash,
+                c.id_cliente,
+                c.nome_cliente
+            FROM {T_CONTAS_CLIENTES} cc
+            JOIN {T_CLIENTES} c
+                ON c.id_cliente = cc.cliente_id
+            WHERE cc.email = ?
+            COLLATE NOCASE
+            """,
+            (str(email).strip().lower(),),
+        ).fetchone()
+
+    finally:
+        conn.close()
+
+
+def adicionar_cliente(nome_cliente, telefone, cpf, cep, endereco):
+    """Cadastra os dados pessoais do cliente e retorna seu ID."""
+
+    dados = {
+        "nome_cliente": nome_cliente,
+        "telefone": telefone,
+        "cpf": cpf,
+        "cep": cep,
+        "endereco": endereco,
+    }
+
+    _validar_dados_cliente(dados)
+
+    conn = _conectar()
+
+    try:
+        cursor = conn.execute(
+            f"""
+            INSERT INTO {T_CLIENTES}
+                (nome_cliente, telefone, cpf, cep, endereco)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                nome_cliente.strip(),
+                telefone.strip(),
+                cpf.strip(),
+                cep.strip(),
+                endereco.strip(),
+            ),
+        )
+
+        conn.commit()
+        return cursor.lastrowid
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+def cadastrar_conta_cliente(cliente_id, email, senha_hash):
+    """Associa um e-mail e uma senha criptografada a um cliente."""
+
+    criar_tabela_contas_clientes()
+
+    email = str(email).strip().lower()
+
+    if not email or not senha_hash:
+        raise ValueError("E-mail e senha são obrigatórios.")
+
+    conn = _conectar()
+
+    try:
+        cursor = conn.execute(
+            f"""
+            INSERT INTO {T_CONTAS_CLIENTES}
+                (cliente_id, email, senha_hash)
+            VALUES (?, ?, ?)
+            """,
+            (cliente_id, email, senha_hash),
+        )
+
+        conn.commit()
+        return cursor.lastrowid
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+

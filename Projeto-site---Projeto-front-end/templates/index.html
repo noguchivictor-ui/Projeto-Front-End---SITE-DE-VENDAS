@@ -5,71 +5,28 @@
 Página Inicial
 {% endblock %}
 
+
 {% block content %}
 
-<!-- ============================= -->
-<!-- ÁREA PRINCIPAL -->
-<!-- ============================= -->
+<!-- LOGO CENTRALIZADA ABAIXO DO CABEÇALHO -->
+<section class="logo-destaque" aria-label="Logo da loja">
 
-<section class="hero">
+    {% if loja.banner_imagem %}
 
-    <div class="hero-texto">
+        <img
+            src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
+            alt="Logo de {{ loja.nome_loja }}"
+            class="logo-destaque-img proporcao-{{ loja.banner_proporcao|default('quadrado') }}"
+            style="--logo-tamanho: {{ loja.banner_tamanho|default(84) }}px;"
+        >
 
-        <span class="hero-tag">
-            ✨ Bem-vindo à nossa loja
-        </span>
+    {% else %}
 
-        <h1>
-            Encontre tudo o que você precisa
-        </h1>
-
-        <p>
-            Confira nossos produtos, escolha seus favoritos
-            e monte seu pedido de forma rápida e fácil.
-        </p>
-
-        <div class="hero-botoes">
-
-            <a
-                href="{{ url_for('produtos') }}"
-                class="botao botao-principal"
-            >
-                🛍️ Ver produtos
-            </a>
-
-            <a
-                href="{{ url_for('carrinho') }}"
-                class="botao botao-secundario"
-            >
-                🛒 Meu carrinho
-            </a>
-
+        <div class="logo-destaque-placeholder" aria-hidden="true">
+            🛍️
         </div>
 
-    </div>
-
-    <!-- IMAGEM DE DESTAQUE -->
-
-    <div class="produto-imagem">
-
-        {% if produto %}
-            {% set destaque = produto[0] %}
-
-            {% if destaque['imagem'] %}
-                <img
-                    src="{{ url_for('static', filename='imagens/' ~ destaque['imagem']) }}"
-                    alt="Foto de {{ destaque['nome_produto'] }}"
-                    loading="lazy"
-                >
-            {% else %}
-                <span>🛍️</span>
-            {% endif %}
-
-        {% else %}
-            <span>🛍️</span>
-        {% endif %}
-
-    </div>
+    {% endif %}
 
 </section>
 

@@ -38,6 +38,40 @@
         </nav>
 
         <!-- Carrinho -->
+    
+        <a
+            href="{{ url_for('carrinho') }}"
+            class="atalho-carrinho"
+            aria-label="Abrir carrinho"
+        >
+            🛒 Carrinho
+
+            {% if qtd_carrinho|default(0)|int > 0 %}
+                <span class="contador">{{ qtd_carrinho }}</span>
+            {% endif %}
+        </a>
+
+        <!-- Busca -->
+        <form
+            method="GET"
+            action="{{ url_for('produtos') }}"
+            class="busca-topo"
+            role="search"
+        >
+            
+
+            <input
+                type="search"
+                id="q"
+                name="q"
+                value="{{ request.args.get('q', '') }}"
+                placeholder="Buscar produtos e combos..."
+            >
+
+            <button type="submit" aria-label="Buscar">
+                🔍
+            </button>
+        </form>
        
         <!-- Acesso à conta do cliente -->
         <div class="conta-cliente-topo">
@@ -75,45 +109,20 @@
 
         </div>
 
-        <!-- Carrinho -->
-        <a
-            href="{{ url_for('carrinho') }}"
-            class="atalho-carrinho"
-            aria-label="Abrir carrinho"
-        >
-            🛒 Carrinho
-
-            {% if qtd_carrinho|default(0)|int > 0 %}
-                <span class="contador">{{ qtd_carrinho }}</span>
-            {% endif %}
-        </a>
-
-        <!-- Busca -->
-        <form
-            method="GET"
-            action="{{ url_for('produtos') }}"
-            class="busca-topo"
-            role="search"
-        >
-            <label for="q" class="sr-only">
-                Buscar produtos e combos
-            </label>
-
-            <input
-                type="search"
-                id="q"
-                name="q"
-                value="{{ request.args.get('q', '') }}"
-                placeholder="Buscar produtos e combos..."
-            >
-
-            <button type="submit" aria-label="Buscar">
-                🔍
-            </button>
-        </form>
+        
 
     </div>
 </header>
+<!-- Logo centralizado abaixo do cabeçalho -->
+{% if loja.logo_imagem %}
+<div class="logo-centralizado">
+    <img
+        src="{{ url_for('static', filename='imagens/' ~ loja.logo_imagem) }}"
+        alt="Logo de {{ loja.nome_loja }}"
+        style="--logo-tamanho: {{ loja.logo_tamanho|default(80) }}px"
+    >
+</div>
+{% endif %}
 
 <main class="pagina">
 

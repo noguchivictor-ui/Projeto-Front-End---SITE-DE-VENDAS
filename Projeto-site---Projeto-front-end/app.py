@@ -38,10 +38,13 @@ from validacoes import (
     validar_endereco,
     validar_preco,
     validar_estoque,
-    validar_cpf
+    validar_cpf,
+    validar_email,
+    validar_senha
 )
 
-
+from dotenv import load_dotenv
+load_dotenv()
 
 
 # =========================================================
@@ -2249,6 +2252,7 @@ def admin_personalizar():
     )
 
 
+
 # =========================================================
 # LOGIN DO CLIENTE
 # =========================================================
@@ -2263,28 +2267,41 @@ def login_cliente():
         email = request.form.get("email", "").strip().lower()
         senha = request.form.get("senha", "")
 
-        conta = banco.buscar_cliente_por_email(email)
-
-        if (
-            conta is None
-            or not check_password_hash(
-                conta["senha_hash"],
-                senha
-            )
-        ):
-            flash("E-mail ou senha inválidos.", "erro")
+        if not email or not senha:
+            flash("Informe seu e-mail e sua senha.", "erro")
             return render_template("login_cliente.html")
 
-        carrinho = session.get("carrinho", [])
+        try:
+            # As funções de conta estão em banco_loja.py
+            conta = banco_loja.buscar_cliente_por_email(email)
 
-        session.clear()
-        session["carrinho"] = carrinho
-        session["cliente_id"] = conta["id_cliente"]
-        session["cliente_nome"] = conta["nome_cliente"]
-        session.permanent = True
+            if (
+                conta is None
+                or not check_password_hash(
+                    conta["senha_hash"], senha
+                )
+            ):
+                flash("E-mail ou senha inválidos.", "erro")
+                return render_template("login_cliente.html")
 
-        flash("Login realizado com sucesso!", "success")
-        return redirect(url_for("index"))
+            # Preserva o carrinho antes de renovar a sessão.
+            carrinho = session.get("carrinho", [])
+
+            session.clear()
+            session["carrinho"] = carrinho
+            session["cliente_id"] = conta["id_cliente"]
+            session["cliente_nome"] = conta["nome_cliente"]
+            session.permanent = True
+
+            flash("Login realizado com sucesso!", "success")
+            return redirect(url_for("index"))
+
+        except Exception:
+            app.logger.exception("Erro durante o login do cliente.")
+            flash(
+                "Não foi possível realizar o login. Tente novamente.",
+                "erro"
+            )
 
     return render_template("login_cliente.html")
 
@@ -2307,18 +2324,25 @@ def logout_cliente():
 
 @app.route("/cliente/cadastro", methods=["GET", "POST"])
 def cadastro_cliente():
+    if cliente_logado():
+        return redirect(url_for("index"))
+
     if request.method == "POST":
         nome = request.form.get("nome_cliente", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        senha = request.form.get("senha", "")
+        confirmar = request.form.get("confirmar_senha", "")
+
+        # Remove pontos, traços, espaços e outros caracteres
+        # não numéricos dos campos que devem conter apenas dígitos.
         cpf = somente_digitos(request.form.get("cpf", ""))
         telefone = somente_digitos(
             request.form.get("telefone", "")
         )
         cep = somente_digitos(request.form.get("cep", ""))
         endereco = request.form.get("endereco", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        senha = request.form.get("senha", "")
-        confirmar = request.form.get("confirmar_senha", "")
 
+        # Validação dos dados pessoais.
         validacoes = [
             validar_nomeCliente(nome),
             validar_telefone(telefone),
@@ -2332,41 +2356,41 @@ def cadastro_cliente():
                 flash(mensagem, "erro")
                 return render_template("cadastro_cliente.html")
 
-        if (
-            not email
-            or len(email) > 254
-            or "@" not in email
-            or "." not in email.rsplit("@", 1)[-1]
-        ):
-            flash("Informe um e-mail válido.", "erro")
+        # Validação do e-mail.
+        valido, mensagem = validar_email(email)
+
+        if not valido:
+            flash(mensagem, "erro")
             return render_template("cadastro_cliente.html")
 
-        if len(senha) < 12:
-            flash(
-                "A senha deve ter pelo menos 12 caracteres.",
-                "erro"
-            )
+        # Validação da senha conforme validacoes.py.
+        valido, mensagem = validar_senha(senha)
+
+        if not valido:
+            flash(mensagem, "erro")
             return render_template("cadastro_cliente.html")
 
         if senha != confirmar:
             flash("As senhas não coincidem.", "erro")
             return render_template("cadastro_cliente.html")
 
-        if banco.buscar_cliente_por_email(email):
-            flash("Este e-mail já está cadastrado.", "erro")
-            return render_template("cadastro_cliente.html")
-
-        cliente_existente = banco.buscar_cliente_por_cpf(cpf)
-
-        if cliente_existente:
-            flash(
-                "Este CPF já possui cadastro. Entre em contato com a loja para vincular sua conta.",
-                "erro"
-            )
-            return render_template("cadastro_cliente.html")
-
         try:
-            banco.adicionar_cliente(
+            # Impede reutilizar um e-mail já associado a uma conta.
+            if banco_loja.buscar_cliente_por_email(email):
+                flash("Este e-mail já está cadastrado.", "erro")
+                return render_template("cadastro_cliente.html")
+
+            # Impede criar outro cliente com o mesmo CPF.
+            if banco_loja.buscar_cliente_por_cpf(cpf):
+                flash(
+                    "Este CPF já possui cadastro. "
+                    "Entre em contato com a loja para vincular sua conta.",
+                    "erro"
+                )
+                return render_template("cadastro_cliente.html")
+
+            # Cria o registro com os dados pessoais.
+            banco_loja.adicionar_cliente(
                 nome,
                 telefone,
                 cpf,
@@ -2374,11 +2398,19 @@ def cadastro_cliente():
                 endereco
             )
 
-            cliente = banco.buscar_cliente_por_cpf(cpf)
+            # Recupera o ID do cliente criado.
+            cliente = banco_loja.buscar_cliente_por_cpf(cpf)
 
+            if cliente is None:
+                raise RuntimeError(
+                    "Não foi possível recuperar o cliente cadastrado."
+                )
+
+            # Nunca salva a senha em texto puro.
             senha_hash = generate_password_hash(senha)
 
-            banco.cadastrar_conta_cliente(
+            # Cria a conta que será utilizada no login.
+            banco_loja.cadastrar_conta_cliente(
                 cliente["id_cliente"],
                 email,
                 senha_hash
@@ -2386,16 +2418,19 @@ def cadastro_cliente():
 
         except sqlite3.IntegrityError:
             app.logger.warning(
-                "Cadastro de cliente recusado por duplicidade."
+                "Cadastro recusado por CPF ou e-mail duplicado."
             )
             flash(
-                "Não foi possível criar a conta. Verifique os dados informados.",
+                "Não foi possível criar a conta. "
+                "Verifique se o CPF ou e-mail já está cadastrado.",
                 "erro"
             )
             return render_template("cadastro_cliente.html")
 
         except Exception:
-            app.logger.exception("Erro ao cadastrar conta de cliente.")
+            app.logger.exception(
+                "Erro ao cadastrar a conta do cliente."
+            )
             flash(
                 "Ocorreu um erro ao criar a conta. Tente novamente.",
                 "erro"
@@ -2538,10 +2573,9 @@ def inicializar_administrador():
 # INICIALIZAÇÃO
 # =========================================================
 
-
 if __name__ == "__main__":
     banco.criar_banco()
+    banco_loja.criar_tabela_contas_clientes()
     garantir_colunas_promocoes()
     inicializar_administrador()
-
     app.run(debug=False)

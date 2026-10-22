@@ -138,3 +138,36 @@ def validar_valor_total(valor_total):
 
     except (ValueError, TypeError):
         return False, "Valor total inválido."
+
+
+
+import re
+
+def validar_email(email):
+    if not email or not email.strip():
+        return False, "O e-mail é obrigatório."
+
+    email = email.strip()
+
+    if len(email) > 254:
+        return False, "O e-mail é muito longo."
+
+    formato_email = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+    if not re.match(formato_email, email):
+        return False, "Informe um e-mail válido."
+
+    return True, ""
+
+
+def validar_senha(senha):
+    if not senha:
+        return False, "A senha é obrigatória."
+
+    if len(senha) < 12:
+        return False, "A senha deve ter pelo menos 12 caracteres."
+
+    if len(senha) > 128:
+        return False, "A senha deve ter no máximo 128 caracteres."
+
+    return True, ""
