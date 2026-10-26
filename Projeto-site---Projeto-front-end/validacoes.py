@@ -48,7 +48,7 @@ def validar_endereco(endereco):
 
 def validar_preco(preco):
     try:
-        preco = float(preco)
+        preco = float(str(preco).strip().replace(",", "."))
 
         if preco <= 0:
             return False, "O preço deve ser maior do que zero."

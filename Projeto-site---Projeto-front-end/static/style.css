@@ -1234,3 +1234,26 @@ footer {
         max-height: 150px;
     }
 }
+.img-inicio {
+    display: block;
+    width: var(--img-tamanho, 120px);
+    max-width: 100%;
+    height: auto;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0 auto;
+}
+.img-inicio.proporcao-quadrado   { aspect-ratio: 1 / 1; }
+.img-inicio.proporcao-horizontal { aspect-ratio: 3 / 2; }
+.img-inicio.proporcao-vertical   { aspect-ratio: 2 / 3; }
+.img-inicio.proporcao-panoramico { aspect-ratio: 16 / 9; }
+
+.previa-inicio {
+    display: flex;
+    justify-content: center;
+    padding: 12px;
+    margin: 12px 0;
+    border: 1px solid #D2BCA8;
+    border-radius: 10px;
+    background: #FAF7F2;
+}

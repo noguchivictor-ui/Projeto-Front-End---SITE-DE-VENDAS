@@ -49,15 +49,15 @@
                     Escolha a imagem
                 </label>
 
-                <div class="previa-logo-container">
+                <div class="previa-inicio">
                     <img
                         id="previa-banner"
                         {% if config.banner_imagem %}
                             src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
                         {% endif %}
                         alt="Pré-visualização da logo da loja"
-                        class="previa-imagem proporcao-{{ config.banner_proporcao|default('quadrado') }}"
-                        style="--logo-tamanho: {{ config.banner_tamanho|default(84) }}px;"
+                        class="img-inicio proporcao-{{ config.banner_proporcao }}"
+                        style="--img-tamanho: {{ config.banner_tamanho }}px;"
                         {% if not config.banner_imagem %}
                             hidden
                         {% endif %}
@@ -69,7 +69,7 @@
                         <input
                             type="checkbox"
                             name="remover_banner"
-                            value="1"
+                            value="on"
                         >
                         Remover imagem atual
                     </label>
@@ -100,7 +100,7 @@
                 >
                     <option
                         value="quadrado"
-                        {% if config.banner_proporcao|default('quadrado') == 'quadrado' %}
+                        {% if config.banner_proporcao == 'quadrado' %}
                             selected
                         {% endif %}
                     >
@@ -109,7 +109,7 @@
 
                     <option
                         value="horizontal"
-                        {% if config.banner_proporcao|default('quadrado') == 'horizontal' %}
+                        {% if config.banner_proporcao == 'horizontal' %}
                             selected
                         {% endif %}
                     >
@@ -118,7 +118,7 @@
 
                     <option
                         value="vertical"
-                        {% if config.banner_proporcao|default('quadrado') == 'vertical' %}
+                        {% if config.banner_proporcao == 'vertical' %}
                             selected
                         {% endif %}
                     >
@@ -127,7 +127,7 @@
 
                     <option
                         value="panoramico"
-                        {% if config.banner_proporcao|default('quadrado') == 'panoramico' %}
+                        {% if config.banner_proporcao == 'panoramico' %}
                             selected
                         {% endif %}
                     >
@@ -152,9 +152,9 @@
                     id="banner_tamanho"
                     name="banner_tamanho"
                     min="40"
-                    max="200"
+                    max="400"
                     step="1"
-                    value="{{ config.banner_tamanho|default(84) }}"
+                    value="{{ config.banner_tamanho }}"
                     required
                 >
 
@@ -228,10 +228,10 @@ document.addEventListener("DOMContentLoaded", function () {
         let tamanho = Number(campoTamanho.value);
 
         if (!Number.isFinite(tamanho)) {
-            tamanho = 84;
+            tamanho = 120;
         }
 
-        tamanho = Math.min(200, Math.max(40, tamanho));
+        tamanho = Math.min(400, Math.max(40, tamanho));
 
         previaBanner.classList.remove(
             "proporcao-quadrado",
@@ -243,7 +243,7 @@ document.addEventListener("DOMContentLoaded", function () {
         previaBanner.classList.add("proporcao-" + proporcao);
 
         previaBanner.style.setProperty(
-            "--logo-tamanho",
+            "--img-tamanho",
             tamanho + "px"
         );
     }

@@ -15,7 +15,7 @@
 
         {% if preco_promocional > 0 and preco_promocional < preco_original %}
             {% set desconto = ((preco_original - preco_promocional) / preco_original * 100)|round|int %}
-            <span class="selo selo-promo">-{{ desconto }}%</span>
+            <span class="selo selo-promo">{{ desconto }}%</span>
 
         {% elif p['mais_vendido']|default(0, true) %}
             <span class="selo selo-vendido">Mais vendido</span>

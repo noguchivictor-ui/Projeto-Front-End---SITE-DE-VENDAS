@@ -1331,3 +1331,82 @@ button:disabled,
 .previa-imagem[hidden] {
     display: none;
 }
+.img-inicio {
+    display: block;
+    width: var(--img-tamanho, 120px);
+    max-width: 100%;
+    height: auto;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0 auto;
+}
+.img-inicio.proporcao-quadrado   { aspect-ratio: 1 / 1; }
+.img-inicio.proporcao-horizontal { aspect-ratio: 3 / 2; }
+.img-inicio.proporcao-vertical   { aspect-ratio: 2 / 3; }
+.img-inicio.proporcao-panoramico { aspect-ratio: 16 / 9; }
+
+.previa-inicio {
+    display: flex;
+    justify-content: center;
+    padding: 12px;
+    margin: 12px 0;
+    border: 1px solid #D2BCA8;
+    border-radius: 10px;
+    background: #FAF7F2;
+}
+/* =========================================
+   FOTO DO CARD: imagem completa + etiquetas por cima
+========================================= */
+
+.card-imagem {
+    position: relative;
+    display: block;
+    height: 220px;
+    min-height: 0;
+    overflow: hidden;
+    background: #EEE0D1;
+}
+
+.card-imagem img,
+.card-imagem .imagem-produto {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;      /* mostra a foto inteira, sem cortar */
+    object-position: center;
+}
+
+.card-imagem .imagem-placeholder {
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 2.4rem;
+}
+
+.card-imagem .imagem-placeholder span {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+/* Etiquetas (desconto, mais vendido, combo) */
+.selo {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+
+    padding: 5px 12px;
+    border-radius: 999px;
+
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    line-height: 1.2;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.selo-promo   { background: #C0392B; }
+.selo-vendido { background: #E0A030; color: #3B1D13; }
+.selo-combo   { background: var(--marca); }
+

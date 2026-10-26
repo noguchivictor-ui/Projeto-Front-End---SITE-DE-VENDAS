@@ -695,6 +695,15 @@ def _completar_dados_combo(banco, registro):
             for item in itens
         )
     )
+    # Quantos combos completos ainda podem ser vendidos.
+    combo["max_unidades"] = (
+        min(
+            item["estoque"] // item["qtd_no_combo"]
+            for item in itens
+        )
+        if combo["disponivel"]
+        else 0
+    )
 
     return combo
 
@@ -883,12 +892,17 @@ CONFIG_PADRAO = {
     "logo_proporcao": "quadrado",
     "mostrar_nome": "1",
     "banner_imagem": "",
+    "banner_proporcao": "quadrado",
+    "banner_tamanho": "120",
     "banner_titulo": "Tudo o que você precisa, num só pedido.",
     "banner_texto": (
         "Escolha os produtos, ajuste as quantidades no carrinho "
         "e finalize em poucos passos."
     ),
 }
+
+TAMANHO_IMAGEM_MIN = 40
+TAMANHO_IMAGEM_MAX = 400
 
 PROPORCOES_LOGO = {
     "quadrado",
@@ -917,6 +931,16 @@ def obter_config():
     # Garante que a proporção seja válida.
     if config.get("logo_proporcao") not in PROPORCOES_LOGO:
         config["logo_proporcao"] = "quadrado"
+    
+    if config.get("banner_proporcao") not in PROPORCOES_LOGO:
+        config["banner_proporcao"] = "quadrado"
+
+    try:
+        tamanho = int(config.get("banner_tamanho"))
+    except (TypeError, ValueError):
+        tamanho = int(CONFIG_PADRAO["banner_tamanho"])
+    config["banner_tamanho"] = str(
+        min(TAMANHO_IMAGEM_MAX, max(TAMANHO_IMAGEM_MIN, tamanho)))
 
     # Garante um valor válido para a exibição do nome.
     if config.get("mostrar_nome") not in ("0", "1"):
@@ -943,6 +967,17 @@ def salvar_config(valores):
                         "Proporção do logo inválida."
                     )
 
+            if chave == "banner_proporcao":
+                if valor not in PROPORCOES_LOGO:
+                    raise ValueError("Proporção da imagem inválida.")
+
+            if chave == "banner_tamanho":
+                try:
+                    valor = int(valor)
+                except (TypeError, ValueError):
+                    raise ValueError("Tamanho da imagem inválido.")
+                if not (TAMANHO_IMAGEM_MIN <= valor <= TAMANHO_IMAGEM_MAX):
+                    raise ValueError("Tamanho fora do limite permitido.")
             if chave == "mostrar_nome":
                 valor = str(valor)
 

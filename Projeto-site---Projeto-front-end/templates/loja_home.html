@@ -83,7 +83,8 @@
             <img
                 src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
                 alt="Imagem de destaque de {{ loja.nome_loja }}"
-                class="hero-banner-img proporcao-{{ loja.banner_proporcao|default('panoramico') }}"
+                class="img-inicio proporcao-{{ loja.banner_proporcao }}"
+                style="--img-tamanho: {{ loja.banner_tamanho }}px;"
             >
 
         {% else %}

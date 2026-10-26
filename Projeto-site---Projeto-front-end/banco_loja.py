@@ -97,7 +97,7 @@ def _normalizar_itens(itens):
 # FINALIZAR COMPRA
 # ============================================================
 
-def finalizar_compra(dados, itens):
+def finalizar_compra(dados, itens, combos=None):
     """
     Cria ou atualiza o cliente, registra o pedido e seus itens,
     calcula os preços a partir do banco e baixa o estoque.
@@ -118,7 +118,12 @@ def finalizar_compra(dados, itens):
         raise ValueError("Os dados do cliente são inválidos.")
 
     _validar_dados_cliente(dados)
-    itens_normalizados = _normalizar_itens(itens)
+    combos = combos or []
+
+    itens_normalizados = _normalizar_itens(itens) if itens else []
+
+    if not itens_normalizados and not combos:
+        raise ValueError("O carrinho está vazio.")
 
     conn = _conectar()
 
@@ -222,6 +227,8 @@ def finalizar_compra(dados, itens):
 
         linhas_pedido = []
         total = 0.0
+        # Quanto de cada produto já foi reservado neste pedido.
+        reservado = {}
 
         for id_produto, quantidade in itens_normalizados:
             produto = conn.execute(
@@ -278,6 +285,7 @@ def finalizar_compra(dados, itens):
 
             subtotal = preco * quantidade
             total += subtotal
+            reservado[id_produto] = quantidade
 
             linhas_pedido.append(
                 {
@@ -288,6 +296,71 @@ def finalizar_compra(dados, itens):
                     "subtotal": subtotal,
                 }
             )
+                # Combos: o cliente paga o preço do combo; os produtos entram
+        # no pedido com preço proporcional e saem do estoque.
+        for id_combo, qtd_combo in combos:
+            try:
+                id_combo = int(id_combo)
+                qtd_combo = int(qtd_combo)
+            except (TypeError, ValueError):
+                raise ValueError("Combo ou quantidade inválidos.")
+
+            if qtd_combo <= 0:
+                raise ValueError("A quantidade do combo deve ser maior que zero.")
+
+            combo = conn.execute(
+                "SELECT * FROM combos WHERE id_combo = ?", (id_combo,)
+            ).fetchone()
+
+            if combo is None or combo["ativo"] != 1:
+                raise ValueError(
+                    "Um dos combos do carrinho não está mais disponível."
+                )
+
+            componentes = conn.execute(
+                """
+                SELECT p.*, ci.quantidade AS qtd_no_combo
+                FROM combo_itens ci
+                JOIN produtos p ON p.id_produto = ci.produto_id
+                WHERE ci.combo_id = ?
+                """,
+                (id_combo,),
+            ).fetchall()
+
+            if not componentes:
+                raise ValueError(f'O combo "{combo["nome"]}" não possui produtos.')
+
+            valor_separado = sum(
+                float(c["preco"]) * c["qtd_no_combo"] for c in componentes
+            )
+            preco_combo = float(combo["preco"])
+            fator = preco_combo / valor_separado if valor_separado > 0 else 0
+
+            for c in componentes:
+                necessario = c["qtd_no_combo"] * qtd_combo
+                ja_reservado = reservado.get(c["id_produto"], 0)
+
+                if c["ativo"] != 1:
+                    raise ValueError(f'O combo "{combo["nome"]}" está indisponível.')
+
+                if ja_reservado + necessario > (c["estoque"] or 0):
+                    raise ValueError(
+                        f'Estoque insuficiente para o combo '
+                        f'"{combo["nome"]}" ("{c["nome_produto"]}").'
+                    )
+
+                reservado[c["id_produto"]] = ja_reservado + necessario
+                preco_item = round(float(c["preco"]) * fator, 2)
+
+                linhas_pedido.append({
+                    "id_produto": c["id_produto"],
+                    "nome_produto": c["nome_produto"],
+                    "quantidade": necessario,
+                    "preco_unitario": preco_item,
+                    "subtotal": preco_item * necessario,
+                })
+
+            total += preco_combo * qtd_combo
 
         # ----------------------------------------------------
         # 3. Criar o pedido
@@ -645,3 +718,49 @@ def cadastrar_conta_cliente(cliente_id, email, senha_hash):
     finally:
         conn.close()
 
+class CadastroDuplicado(Exception):
+    def __init__(self, campo):
+        super().__init__(campo)
+        self.campo = campo  # "email" ou "cpf"
+
+
+def cadastrar_cliente_com_conta(nome_cliente, telefone, cpf, cep,
+                                endereco, email, senha_hash):
+    _validar_dados_cliente({"nome_cliente": nome_cliente, "telefone": telefone,
+                            "cpf": cpf, "cep": cep, "endereco": endereco})
+    email = str(email).strip().lower()
+    criar_tabela_contas_clientes()
+    conn = _conectar()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute(f"SELECT 1 FROM {T_CONTAS_CLIENTES} "
+                        "WHERE email = ? COLLATE NOCASE", (email,)).fetchone():
+            raise CadastroDuplicado("email")
+
+        cliente = conn.execute(f"SELECT id_cliente FROM {T_CLIENTES} WHERE cpf = ?",
+                               (cpf.strip(),)).fetchone()
+        if cliente:
+            id_cliente = cliente["id_cliente"]
+            if conn.execute(f"SELECT 1 FROM {T_CONTAS_CLIENTES} WHERE cliente_id = ?",
+                            (id_cliente,)).fetchone():
+                raise CadastroDuplicado("cpf")
+            conn.execute(f"UPDATE {T_CLIENTES} SET nome_cliente=?, telefone=?, "
+                         "cep=?, endereco=? WHERE id_cliente=?",
+                         (nome_cliente.strip(), telefone.strip(), cep.strip(),
+                          endereco.strip(), id_cliente))
+        else:
+            id_cliente = conn.execute(
+                f"INSERT INTO {T_CLIENTES} (nome_cliente, telefone, cpf, cep, endereco) "
+                "VALUES (?,?,?,?,?)",
+                (nome_cliente.strip(), telefone.strip(), cpf.strip(),
+                 cep.strip(), endereco.strip())).lastrowid
+
+        conn.execute(f"INSERT INTO {T_CONTAS_CLIENTES} (cliente_id, email, senha_hash) "
+                     "VALUES (?,?,?)", (id_cliente, email, senha_hash))
+        conn.commit()
+        return id_cliente
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

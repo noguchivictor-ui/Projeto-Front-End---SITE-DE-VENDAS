@@ -60,6 +60,12 @@
                 <span>R$ {{ "%.2f"|format(item.subtotal) }}</span>
             </div>
         {% endfor %}
+                {% for item in combos_carrinho %}
+            <div class="resumo-linha">
+                <span>{{ item.quantidade }}× Combo {{ item.combo['nome'] }}</span>
+                <span>R$ {{ "%.2f"|format(item.subtotal) }}</span>
+            </div>
+        {% endfor %}
         <div class="resumo-linha resumo-total">
             <span>Total</span>
             <strong>R$ {{ "%.2f"|format(valor_total) }}</strong>

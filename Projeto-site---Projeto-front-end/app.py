@@ -127,6 +127,9 @@ def disponibilizar_configuracoes_loja():
         if loja.get("mostrar_nome") not in ("0", "1"):
             loja["mostrar_nome"] = "1"
 
+        if loja.get("banner_proporcao") not in banco.PROPORCOES_LOGO:
+            loja["banner_proporcao"] = "quadrado"
+
     except Exception:
         app.logger.exception(
             "Erro ao carregar as configurações da loja."
@@ -319,15 +322,51 @@ def percentual_desconto(produto):
 
 
 def montar_carrinho():
+    """
+    Devolve: (produtos_carrinho, valor_total, combos_carrinho)
+    O valor_total já soma produtos e combos.
+    """
     produtos_carrinho = []
+    combos_carrinho = []
     valor_total = 0.0
     carrinho_atualizado = []
 
     for item in session.get("carrinho", []):
-        if item.get("tipo", "produto") != "produto":
-            # Os combos precisam de tratamento próprio,
-            # pois possuem uma estrutura diferente de produto.
-            carrinho_atualizado.append(item)
+        if item.get("tipo", "produto") == "combo":
+            try:
+                id_combo = int(item["id_combo"])
+                quantidade = int(item["quantidade"])
+            except (KeyError, TypeError, ValueError):
+                continue
+
+            if quantidade <= 0:
+                continue
+
+            combo = banco.buscar_combo(id_combo)
+
+            if combo is None or not combo.get("ativo", 1):
+                continue
+
+            quantidade = min(quantidade, int(combo.get("max_unidades", 0)))
+
+            if quantidade <= 0:
+                continue
+
+            carrinho_atualizado.append({
+                "tipo": "combo",
+                "id_combo": id_combo,
+                "quantidade": quantidade
+            })
+
+            subtotal = float(combo["preco"]) * quantidade
+
+            combos_carrinho.append({
+                "combo": combo,
+                "quantidade": quantidade,
+                "subtotal": subtotal
+            })
+
+            valor_total += subtotal
             continue
 
         try:
@@ -373,7 +412,7 @@ def montar_carrinho():
     session["carrinho"] = carrinho_atualizado
     session.modified = True
 
-    return produtos_carrinho, valor_total
+    return produtos_carrinho, valor_total, combos_carrinho
 
 
 
@@ -588,19 +627,12 @@ def cadastrar_produtos():
 
         estoque = int(estoque)
 
-        arquivo = request.files.get("imagem")
-
-        
         try:
-            preco = normalizar_preco(
-                request.form.get("preco")
-            )
+            preco = normalizar_preco(request.form.get("preco"))
+            nome_imagem = salvar_imagem(request.files.get("imagem"))
         except ValueError as erro:
             flash(str(erro), "erro")
-            # Na rota de cadastro, renderize cadastrar_produtos.html.
-            # Na rota de edição, renderize editar_produto.html
-            # passando também produto=produto.
-
+            return render_template("cadastrar_produtos.html")
 
         banco.adicionar_produto(
             nome_produto,
@@ -676,24 +708,18 @@ def editar_produto(id_produtos):
         )
 
         estoque = int(estoque)
-        nome_imagem = produto["imagem"]
+        try:
+            preco = normalizar_preco(request.form.get("preco"))
+            nova_imagem = salvar_imagem(request.files.get("imagem"))
+        except ValueError as erro:
+            flash(str(erro), "erro")
+            return render_template(
+                "editar_produto.html",
+                produto=produto
+            )
 
-        arquivo = request.files.get("imagem")
-
-        if arquivo and arquivo.filename:
-                        
-            try:
-                preco = normalizar_preco(
-                    request.form.get("preco")
-                )
-            except ValueError as erro:
-                flash(str(erro), "erro")
-                # Na rota de cadastro, renderize cadastrar_produtos.html.
-                # Na rota de edição, renderize editar_produto.html
-                # passando também produto=produto.
-
-            if nova_imagem:
-                nome_imagem = nova_imagem
+        if nova_imagem:
+            nome_imagem = nova_imagem
 
         banco.atualizar_produto(
             id_produtos,
@@ -703,6 +729,8 @@ def editar_produto(id_produtos):
             estoque,
             nome_imagem
         )
+        if nova_imagem and produto["imagem"]:
+            remover_imagem(produto["imagem"])
 
         flash(
             "Produto atualizado com sucesso!",
@@ -1023,11 +1051,12 @@ def excluir_item_pedido(id_pedido):
 @app.route("/carrinho")
 
 def carrinho():
-    produtos_carrinho, valor_total = montar_carrinho()
+    produtos_carrinho, valor_total, combos_carrinho = montar_carrinho()
 
     return render_template(
         "loja_carrinho.html",
         produtos_carrinho=produtos_carrinho,
+        combos_carrinho=combos_carrinho,
         valor_total=valor_total
     )
 
@@ -1202,31 +1231,28 @@ def limpar_carrinho():
 
 @app.route("/checkout")
 def checkout():
-    produtos_carrinho, valor_total = montar_carrinho()
+    produtos_carrinho, valor_total, combos_carrinho = montar_carrinho()
 
-    if not produtos_carrinho:
-        flash(
-            "Seu carrinho está vazio.",
-            "erro"
-        )
+    if not produtos_carrinho and not combos_carrinho:
+        flash("Seu carrinho está vazio.", "erro")
         return redirect(url_for("carrinho"))
 
     return render_template(
         "loja_checkout.html",
         produtos_carrinho=produtos_carrinho,
+        combos_carrinho=combos_carrinho,
         valor_total=valor_total,
         dados=None
     )
-
 
 @app.route(
     "/pedido/criar",
     methods=["POST"]
 )
 def criar_pedido():
-    produtos_carrinho, valor_total = montar_carrinho()
+    produtos_carrinho, valor_total, combos_carrinho = montar_carrinho()
 
-    if not produtos_carrinho:
+    if not produtos_carrinho and not combos_carrinho:
         flash(
             "Seu carrinho está vazio.",
             "erro"
@@ -1257,6 +1283,7 @@ def criar_pedido():
         return render_template(
             "loja_checkout.html",
             produtos_carrinho=produtos_carrinho,
+            combos_carrinho=combos_carrinho,
             valor_total=valor_total,
             dados=dados
         )
@@ -1284,7 +1311,11 @@ def criar_pedido():
     try:
         id_pedido = banco_loja.finalizar_compra(
             dados,
-            itens
+            itens,
+            [
+                (c["combo"]["id_combo"], c["quantidade"])
+                for c in combos_carrinho
+            ]
         )
 
     except ValueError as erro:
@@ -2047,24 +2078,19 @@ def adicionar_combo_carrinho(id_combo):
     combo = banco.buscar_combo(id_combo)
 
     if combo is None:
-        flash(
-            "Combo não encontrado!",
-            "erro"
-        )
-
-        return redirect(
-            url_for("produtos")
-        )
+        flash("Combo não encontrado!", "erro")
+        return redirect(url_for("produtos"))
 
     if not combo.get("ativo", 1):
-        flash(
-            "Este combo não está disponível!",
-            "erro"
-        )
+        flash("Este combo não está disponível!", "erro")
+        return redirect(url_for("produtos"))
 
-        return redirect(
-            url_for("produtos")
-        )
+    quantidade = ler_quantidade()
+    maximo = int(combo.get("max_unidades", 0))
+
+    if quantidade <= 0:
+        flash("A quantidade deve ser maior que zero.", "erro")
+        return redirect(url_for("produtos"))
 
     carrinho_atual = session.get("carrinho", [])
 
@@ -2078,33 +2104,73 @@ def adicionar_combo_carrinho(id_combo):
         None
     )
 
-    if item_existente:
-        item_existente["quantidade"] = (
-            item_existente.get("quantidade", 1) + 1
-        )
+    ja_no_carrinho = (
+        item_existente.get("quantidade", 0) if item_existente else 0
+    )
 
+    if ja_no_carrinho + quantidade > maximo:
+        flash(
+            "Quantidade maior que o estoque disponível para este combo.",
+            "erro"
+        )
+        return redirect(url_for("produtos"))
+
+    if item_existente:
+        item_existente["quantidade"] = ja_no_carrinho + quantidade
     else:
         carrinho_atual.append({
             "tipo": "combo",
             "id_combo": id_combo,
-            "nome": combo.get("nome", "Combo"),
-            "preco": float(combo.get("preco", 0)),
-            "imagem": combo.get("imagem"),
-            "quantidade": 1
+            "quantidade": quantidade
         })
 
     session["carrinho"] = carrinho_atual
     session.modified = True
 
-    flash(
-        "Combo adicionado ao carrinho!",
-        "success"
-    )
+    flash("Combo adicionado ao carrinho!", "success")
 
-    return redirect(
-        url_for("carrinho")
-    )
+    return redirect(url_for("carrinho"))
 
+@app.route("/carrinho/remover-combo/<int:id_combo>", methods=["POST"])
+def remover_combo_carrinho(id_combo):
+    session["carrinho"] = [
+        item
+        for item in session.get("carrinho", [])
+        if not (
+            item.get("tipo") == "combo"
+            and item.get("id_combo") == id_combo
+        )
+    ]
+    session.modified = True
+
+    flash("Combo removido do carrinho.", "success")
+    return redirect(url_for("carrinho"))
+
+
+@app.route("/carrinho/alterar-combo/<int:id_combo>", methods=["POST"])
+def alterar_quantidade_combo(id_combo):
+    nova_quantidade = ler_quantidade()
+    combo = banco.buscar_combo(id_combo)
+
+    if combo is None:
+        flash("Combo não encontrado.", "erro")
+        return redirect(url_for("carrinho"))
+
+    if nova_quantidade <= 0:
+        flash("A quantidade mínima é 1. Para retirar o item, use Remover.", "erro")
+        return redirect(url_for("carrinho"))
+
+    if nova_quantidade > int(combo.get("max_unidades", 0)):
+        flash("Quantidade maior que o estoque disponível.", "erro")
+        return redirect(url_for("carrinho"))
+
+    for item in session.get("carrinho", []):
+        if item.get("tipo") == "combo" and item.get("id_combo") == id_combo:
+            item["quantidade"] = nova_quantidade
+            break
+
+    session.modified = True
+    return redirect(url_for("carrinho"))
 
 # =========================================================
 # ADMINISTRAÇÃO - APARÊNCIA DA LOJA
@@ -2134,44 +2200,37 @@ def admin_personalizar():
                 config=config
             )
 
-        proporcao = request.form.get(
-            "logo_proporcao",
-            "quadrado"
-        )
-
+        proporcao = request.form.get("banner_proporcao", "quadrado")
         if proporcao not in banco.PROPORCOES_LOGO:
-            flash(
-                "Selecione uma proporção válida para o logo.",
-                "erro"
-            )
+            flash("Selecione uma proporção válida para a imagem.", "erro")
+            return render_template("admin_personalizar.html", config=config)
 
-            return render_template(
-                "admin_personalizar.html",
-                config=config
-            )
+        try:
+            tamanho = int(request.form.get("banner_tamanho", ""))
+        except ValueError:
+            tamanho = None
+
+        if (tamanho is None
+                or not (banco.TAMANHO_IMAGEM_MIN <= tamanho
+                        <= banco.TAMANHO_IMAGEM_MAX)):
+            flash("O tamanho da imagem deve ficar entre "
+                  f"{banco.TAMANHO_IMAGEM_MIN} e "
+                  f"{banco.TAMANHO_IMAGEM_MAX} px.", "erro")
+            return render_template("admin_personalizar.html", config=config)
 
         novos = {
             "nome_loja": nome_loja,
-            "mostrar_nome": (
-                "1"
-                if request.form.get("mostrar_nome")
-                else "0"
-            ),
-            "logo_proporcao": proporcao,
-            "banner_titulo": request.form.get(
-                "banner_titulo", ""
-            ).strip(),
-            "banner_texto": request.form.get(
-                "banner_texto", ""
-            ).strip()
+            "banner_proporcao": proporcao,
+            "banner_tamanho": tamanho,
+            "banner_titulo": request.form.get("banner_titulo", "").strip(),
+            "banner_texto": request.form.get("banner_texto", "").strip()
         }
 
         imagens_antigas = []
 
         # Processa logo e banner separadamente.
         for campo, campo_remover in (
-            ("logo", "remover_logo"),
-            ("banner_imagem", "remover_banner")
+            ("banner_imagem", "remover_banner"),
         ):
             imagem_atual = config.get(campo, "") or ""
 
@@ -2194,7 +2253,7 @@ def admin_personalizar():
                 if imagem_atual:
                     imagens_antigas.append(imagem_atual)
 
-            elif request.form.get(campo_remover) == "on":
+            elif request.form.get(campo_remover):
                 novos[campo] = ""
 
                 if imagem_atual:
@@ -2214,7 +2273,7 @@ def admin_personalizar():
             )
 
             # Remove imagens novas se não foi possível salvar.
-            for campo in ("logo", "banner_imagem"):
+            for campo in ("banner_imagem"):
                 imagem = novos.get(campo, "")
 
                 if (
@@ -2375,72 +2434,28 @@ def cadastro_cliente():
             return render_template("cadastro_cliente.html")
 
         try:
-            # Impede reutilizar um e-mail já associado a uma conta.
-            if banco_loja.buscar_cliente_por_email(email):
+            banco_loja.cadastrar_cliente_com_conta(
+                nome, telefone, cpf, cep, endereco, email,
+                generate_password_hash(senha)
+            )
+
+        except banco_loja.CadastroDuplicado as erro:
+            if erro.campo == "email":
                 flash("Este e-mail já está cadastrado.", "erro")
-                return render_template("cadastro_cliente.html")
-
-            # Impede criar outro cliente com o mesmo CPF.
-            if banco_loja.buscar_cliente_por_cpf(cpf):
-                flash(
-                    "Este CPF já possui cadastro. "
-                    "Entre em contato com a loja para vincular sua conta.",
-                    "erro"
-                )
-                return render_template("cadastro_cliente.html")
-
-            # Cria o registro com os dados pessoais.
-            banco_loja.adicionar_cliente(
-                nome,
-                telefone,
-                cpf,
-                cep,
-                endereco
-            )
-
-            # Recupera o ID do cliente criado.
-            cliente = banco_loja.buscar_cliente_por_cpf(cpf)
-
-            if cliente is None:
-                raise RuntimeError(
-                    "Não foi possível recuperar o cliente cadastrado."
-                )
-
-            # Nunca salva a senha em texto puro.
-            senha_hash = generate_password_hash(senha)
-
-            # Cria a conta que será utilizada no login.
-            banco_loja.cadastrar_conta_cliente(
-                cliente["id_cliente"],
-                email,
-                senha_hash
-            )
+            else:
+                flash("Este CPF já possui uma conta. "
+                      "Faça login ou use outro CPF.", "erro")
+            return render_template("cadastro_cliente.html")
 
         except sqlite3.IntegrityError:
-            app.logger.warning(
-                "Cadastro recusado por CPF ou e-mail duplicado."
-            )
-            flash(
-                "Não foi possível criar a conta. "
-                "Verifique se o CPF ou e-mail já está cadastrado.",
-                "erro"
-            )
+            flash("Não foi possível criar a conta. "
+                  "Verifique se o CPF ou e-mail já está cadastrado.", "erro")
             return render_template("cadastro_cliente.html")
 
         except Exception:
-            app.logger.exception(
-                "Erro ao cadastrar a conta do cliente."
-            )
-            flash(
-                "Ocorreu um erro ao criar a conta. Tente novamente.",
-                "erro"
-            )
+            app.logger.exception("Erro ao cadastrar a conta do cliente.")
+            flash("Ocorreu um erro ao criar a conta. Tente novamente.", "erro")
             return render_template("cadastro_cliente.html")
-
-        flash(
-            "Conta criada com sucesso. Agora você pode entrar.",
-            "success"
-        )
         return redirect(url_for("login_cliente"))
 
     return render_template("cadastro_cliente.html")

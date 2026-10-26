@@ -20,17 +20,6 @@
             </p>
         </div>
 
-        {% with mensagens = get_flashed_messages(with_categories=true) %}
-            {% if mensagens %}
-                <div class="cadastro-mensagens">
-                    {% for categoria, mensagem in mensagens %}
-                        <div class="mensagem mensagem-{{ categoria }}">
-                            {{ mensagem }}
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
 
         <form
             action="{{ url_for('cadastro_cliente') }}"
@@ -182,6 +171,16 @@
         const cpf = document.getElementById("cpf");
         const cep = document.getElementById("cep");
         const telefone = document.getElementById("telefone");
+        const senha = document.getElementById("senha");
+        const confirmar = document.getElementById("confirmar_senha");
+        function conferirSenhas() {
+            confirmar.setCustomValidity(
+            confirmar.value && confirmar.value !== senha.value
+                ? "As senhas não coincidem." : ""
+          ); 
+        }
+        senha.addEventListener("input", conferirSenhas);
+        confirmar.addEventListener("input", conferirSenhas);
 
         cpf.addEventListener("input", function () {
             let valor = cpf.value.replace(/\D/g, "").slice(0, 11);
