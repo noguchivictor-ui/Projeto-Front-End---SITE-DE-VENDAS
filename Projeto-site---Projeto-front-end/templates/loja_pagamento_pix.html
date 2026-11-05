@@ -1,0 +1,96 @@
+{% extends "loja_base.html" %}
+{% block title %}Pagamento via Pix{% endblock %}
+{% block content %}
+<section class="pagamento-pix" id="pagamento"
+         data-url-status="{{ url_for('status_pagamento_pix', id_pedido=pedido['id_pedido'], cpf=cpf) }}"
+         data-url-confirmado="{{ url_for('pedido_confirmado', id_pedido=pedido['id_pedido'], cpf=cpf) }}">
+    <p class="pix-etapa">Pedido #{{ pedido['id_pedido'] }} · última etapa</p>
+    <h1>Pague com Pix</h1>
+    <p class="pix-total">Total a pagar
+        <strong>R$ {{ "%.2f"|format(pedido['valor_total']) }}</strong></p>
+
+    {% if aguardando %}
+        <div class="pix-espera">
+            <h3>Pagamento informado</h3>
+            <p>Estamos aguardando a loja confirmar o recebimento.
+               Esta página atualiza sozinha quando o pagamento for confirmado.</p>
+        </div>
+    {% endif %}
+
+    {% if qr_svg %}
+        {% if not aguardando %}
+        <div class="pix-qr">{{ qr_svg }}</div>
+
+        <ol class="pix-passos">
+            <li>Abra o app do seu banco e escolha <b>Pagar com Pix</b>.</li>
+            <li>Aponte a câmera para o QR Code acima (ou use o código abaixo).</li>
+            <li>Confira o valor, pague e depois clique em <b>Já paguei</b>.</li>
+        </ol>
+
+        <div class="pix-copia">
+            <label for="codigo-pix">Pix copia e cola</label>
+            <textarea id="codigo-pix" readonly rows="4">{{ codigo_pix }}</textarea>
+            <br><br>
+            <button type="button" class="btn btn-contorno" id="copiar-pix">Copiar código</button>
+            <br><br>
+            <span class="pix-copiado" id="pix-copiado" hidden>Código copiado!</span>
+        </div>
+
+        <form method="POST"
+              action="{{ url_for('informar_pagamento_pix', id_pedido=pedido['id_pedido']) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="cpf" value="{{ cpf }}">
+            <button type="submit" class="btn btn-principal btn-bloco">Já paguei</button>
+        </form>
+        {% endif %}
+
+        {% if link_whatsapp %}
+            <a href="{{ link_whatsapp }}" target="_blank" rel="noopener noreferrer"
+                class="btn btn-whatsapp">Enviar comprovante pelo WhatsApp</a>
+        {% endif %}
+
+        <p class="pix-aviso">A confirmação é feita pela loja, depois de conferir o recebimento.
+            Acompanhe em <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>.</p>
+    {% else %}
+        <div class="vazio">
+            <h3>Pix indisponível no momento</h3>
+            <p>A loja ainda não cadastrou a chave Pix. Seu pedido foi registrado; fale com a loja para pagar.</p>
+        </div>
+    {% endif %}
+
+    <a href="{{ url_for('meus_pedidos') }}" class="btn btn-contorno">Ver meus pedidos</a>
+</section>
+
+<script>
+(function () {
+    var secao = document.getElementById("pagamento");
+    var botao = document.getElementById("copiar-pix");
+    var campo = document.getElementById("codigo-pix");
+    var aviso = document.getElementById("pix-copiado");
+
+    if (botao) {
+        botao.addEventListener("click", function () {
+            function ok() { aviso.hidden = false; }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(campo.value).then(ok, function () {
+                    campo.select(); document.execCommand("copy"); ok();
+                });
+            } else { campo.select(); document.execCommand("copy"); ok(); }
+        });
+    }
+
+    // Consulta o status a cada 5 s; quando a loja confirmar, vai para o pedido.
+    function verificar() {
+        fetch(secao.getAttribute("data-url-status"), {headers: {"Accept": "application/json"}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.ok && d.status !== "Pendente" && d.status !== "Aguardando confirmação") {
+                    window.location = secao.getAttribute("data-url-confirmado");
+                }
+            })
+            .catch(function () {});
+    }
+    setInterval(verificar, 5000);
+})();
+</script>
+{% endblock %}

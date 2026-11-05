@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Categorias{% endblock %}
+
+{% block content %}
+<div class="titulo-pagina">
+    <h1>Categorias</h1>
+    <p>Cadastre as categorias que poderão ser usadas nos produtos.</p>
+</div>
+
+<form method="POST" class="formulario-produto">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="campo-formulario">
+        <label for="nome_categoria">Nome da categoria</label>
+        <input
+            type="text"
+            id="nome_categoria"
+            name="nome_categoria"
+            maxlength="80"
+            required
+        >
+    </div>
+
+    <div class="produto-acoes">
+        <button type="submit" class="btn btn-primary">
+            Cadastrar categoria
+        </button>
+
+        <a href="{{ url_for('admin_produtos') }}" class="botao botao-voltar">
+            Voltar aos produtos
+        </a>
+    </div>
+</form>
+
+<h2>Categorias cadastradas</h2>
+
+{% if categorias %}
+    <ul>
+        {% for categoria in categorias %}
+            <li>{{ categoria['nome_categoria'] }}</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>Nenhuma categoria cadastrada.</p>
+{% endif %}
+{% endblock %}

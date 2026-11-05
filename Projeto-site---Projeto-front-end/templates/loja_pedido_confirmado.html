@@ -10,8 +10,16 @@
     <dl class="dados">
         <div><dt>Data</dt><dd>{{ pedido['data_pedido'] }}</dd></div>
         <div><dt>Status</dt><dd><span class="status status-{{ pedido['status']|lower|replace(' ', '-') }}">{{ pedido['status'] }}</span></dd></div>
+        {% if 'valor_frete' in pedido.keys() %}
+        <div><dt>Frete</dt><dd>{% if pedido['valor_frete'] > 0 %}R$ {{ "%.2f"|format(pedido['valor_frete']) }}{% else %}Grátis{% endif %}</dd></div>
+        {% endif %}
         <div><dt>Total</dt><dd>R$ {{ "%.2f"|format(pedido['valor_total']) }}</dd></div>
     </dl>
+    
+    {% if pedido['status'] in ('Pendente', 'Aguardando confirmação') %}
+    <a href="{{ url_for('pagamento_pix', id_pedido=pedido['id_pedido'], cpf=request.args.get('cpf')) }}"
+       class="btn btn-principal">Pagar com Pix</a>
+    {% endif %}
 
     <h2>Itens</h2>
     <div class="tabela-rolagem">

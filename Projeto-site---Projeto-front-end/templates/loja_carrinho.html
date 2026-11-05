@@ -6,7 +6,6 @@
 <div class="secao-topo">
     <div>
         <h1>Seu carrinho</h1>
-        <p class="sub">Confira os itens antes de finalizar.</p>
     </div>
 
     <a href="{{ url_for('produtos') }}" class="link-simples">
@@ -25,7 +24,11 @@
         <article class="linha-item">
 
             <div class="linha-icone" aria-hidden="true">
-                🛍️
+                {% if item.produto['imagem'] %}
+                    <img src="{{ url_for('static', filename='imagens/' ~ item.produto['imagem']) }}" alt="">
+                {% else %}
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                {% endif %}
             </div>
 
             <div class="linha-info">
@@ -97,14 +100,25 @@
 
         {% endfor %}
 
-                {% for item in combos_carrinho %}
+        {% for item in combos_carrinho %}
+
         <article class="linha-item">
 
-            <div class="linha-icone" aria-hidden="true">🎁</div>
+            <div class="linha-icone" aria-hidden="true">
+                {% if item.combo['imagem'] %}
+                    <img src="{{ url_for('static', filename='imagens/' ~ item.combo['imagem']) }}" alt="">
+                {% else %}
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                {% endif %}
+            </div>
 
             <div class="linha-info">
                 <h3>{{ item.combo['nome'] }}</h3>
-                <p>Combo · R$ {{ "%.2f"|format(item.combo['preco']) }} cada</p>
+
+                <p>
+                    Combo · R$ {{ "%.2f"|format(item.combo['preco']) }} cada
+                </p>
+
                 <ul class="combo-itens">
                     {% for i in item.combo['itens'] %}
                         <li>{{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}</li>
@@ -118,7 +132,9 @@
                 class="linha-qtd"
             >
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
                 <label for="qc-{{ item.combo['id_combo'] }}">Quantidade</label>
+
                 <input
                     type="number"
                     id="qc-{{ item.combo['id_combo'] }}"
@@ -140,12 +156,18 @@
                 method="POST"
             >
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-texto-perigo btn-pequeno">
+
+                <button
+                    type="submit"
+                    class="btn btn-texto-perigo btn-pequeno"
+                    aria-label="Remover {{ item.combo['nome'] }}"
+                >
                     Remover
                 </button>
             </form>
 
         </article>
+
         {% endfor %}
 
     </div>
@@ -159,11 +181,27 @@
             <span>{{ produtos_carrinho|length + combos_carrinho|length }}</span>
         </div>
 
+        <div class="resumo-linha">
+            <span>Subtotal</span>
+            <strong>R$ {{ "%.2f"|format(valor_total) }}</strong>
+        </div>
+
+        <div class="resumo-linha">
+            <span>Frete</span>
+            <strong>
+                {% if valor_frete > 0 %}R$ {{ "%.2f"|format(valor_frete) }}{% else %}Grátis{% endif %}
+            </strong>
+        </div>
+
+        {% if frete_info.motivo != 'faixa' %}
+        <p class="resumo-aviso">O frete final é calculado pelo seu CEP na próxima etapa.</p>
+        {% endif %}
+
         <div class="resumo-linha resumo-total">
             <span>Total</span>
 
             <strong>
-                R$ {{ "%.2f"|format(valor_total) }}
+                R$ {{ "%.2f"|format(total_com_frete) }}
             </strong>
         </div>
 
@@ -203,9 +241,7 @@
 
     <h3>Seu carrinho está vazio</h3>
 
-    <p>
-        Adicione produtos para começar o seu pedido.
-    </p>
+
 
     <a
         href="{{ url_for('produtos') }}"

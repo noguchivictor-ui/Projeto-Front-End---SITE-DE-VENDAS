@@ -11,14 +11,9 @@
 
         <div class="login-admin-cabecalho">
 
-            <div class="login-admin-icone">🔐</div>
+            <h1>Painel da loja</h1>
 
-            <h1>Acesso Administrativo</h1>
-
-            <p>
-                Entre com suas credenciais para acessar
-                o painel de gerenciamento da loja.
-            </p>
+            <p>Entre para gerenciar produtos e pedidos.</p>
 
         </div>
 
@@ -41,7 +36,7 @@
         >
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="campo">
-                <label for="email">E-mail administrativo</label>
+                <label for="email">E-mail</label>
 
                 <input
                     type="email"
@@ -53,7 +48,6 @@
                     required
                 >
             </div>
-            <br><br>
 
             <div class="campo">
                 <label for="senha">Senha</label>
@@ -81,7 +75,7 @@
             </div>
 
             <button type="submit" class="login-admin-botao">
-                Entrar no painel
+                Entrar
             </button>
 
         </form>
@@ -89,12 +83,9 @@
         <div class="login-admin-rodape">
 
             <a href="{{ url_for('index') }}" class="login-admin-voltar">
-                ← Voltar para a loja
+                Voltar para a loja
             </a>
 
-            <p>
-                Área restrita aos administradores.
-            </p>
 
         </div>
 

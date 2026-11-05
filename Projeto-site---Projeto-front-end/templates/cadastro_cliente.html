@@ -10,14 +10,9 @@
     <div class="cadastro-card">
 
         <div class="cadastro-cabecalho">
-            <div class="cadastro-icone">👤</div>
+            <h1>Criar conta</h1>
 
-            <h1>Criar minha conta</h1>
-
-            <p>
-                Cadastre-se para aproveitar melhor nossa loja
-                e acompanhar seus pedidos.
-            </p>
+            <p>Salve seus dados e acompanhe seus pedidos.</p>
         </div>
 
 
@@ -62,11 +57,13 @@
         type="password"
         id="senha"
         name="senha"
-        placeholder="Crie uma senha"
+        placeholder="Mínimo de 12 caracteres"
         autocomplete="new-password"
-        minlength="8"
+        minlength="12"
+        maxlength="128"
         required
     >
+    <small>Use pelo menos 12 caracteres.</small>
 
 </div>
 
@@ -79,7 +76,8 @@
         name="confirmar_senha"
         placeholder="Digite sua senha novamente"
         autocomplete="new-password"
-        minlength="8"
+        minlength="12"
+        maxlength="128"
         required
     >
 </div>
@@ -146,7 +144,7 @@
             </div>
 
             <button type="submit" class="cadastro-botao">
-                Criar minha conta
+                Criar conta
             </button>
 
         </form>

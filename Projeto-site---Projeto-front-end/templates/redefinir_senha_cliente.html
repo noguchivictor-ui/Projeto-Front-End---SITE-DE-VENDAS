@@ -1,0 +1,38 @@
+{% extends "loja_base.html" %}
+
+{% block title %}Criar nova senha{% endblock %}
+
+{% block content %}
+<section class="pagina-redefinir-senha">
+    <h1>Criar nova senha</h1>
+
+    <form
+        method="POST"
+        action="{{ url_for('redefinir_senha_cliente', token=token) }}"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="nova_senha">Nova senha</label>
+        <input
+            type="password"
+            id="nova_senha"
+            name="nova_senha"
+            autocomplete="new-password"
+            required
+        >
+
+        <label for="confirmar_senha">Confirme a nova senha</label>
+        <input
+            type="password"
+            id="confirmar_senha"
+            name="confirmar_senha"
+            autocomplete="new-password"
+            required
+        >
+
+        <button type="submit" class="btn btn-principal">
+            Salvar nova senha
+        </button>
+    </form>
+</section>
+{% endblock %}

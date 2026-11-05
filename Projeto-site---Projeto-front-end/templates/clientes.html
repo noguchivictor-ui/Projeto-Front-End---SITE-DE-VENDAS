@@ -8,19 +8,13 @@ Clientes
 
 <div class="titulo-pagina">
 
-<h1>👥 Clientes</h1>
-
-<p>
-    Consulte e gerencie os clientes cadastrados na loja.
-</p>
+    <h1>Clientes</h1>
 
 </div>
 
 <div class="acoes-topo">
 
-<h2>
-    Clientes cadastrados
-</h2>
+    <h2>Cadastrados</h2>
 
 </div>
 
@@ -36,6 +30,7 @@ Clientes
                 <th>Cliente</th>
                 <th>CPF</th>
                 <th>Telefone</th>
+                <th>E-mail</th>
                 <th>Endereço</th>
                 <th>CEP</th>
                 <th>Ações</th>
@@ -47,84 +42,73 @@ Clientes
 
             {% for cliente in clientes %}
 
-                <tr>
+            <tr>
 
-                    <td>
-                        <div class="cliente-nome">
+                <td>
+                    <div class="cliente-nome">
 
-                            <span class="cliente-icon">
-                                👤
-                            </span>
+                        <span class="cliente-icon" aria-hidden="true">
+                            {{ cliente.nome_cliente[:1]|upper }}
+                        </span>
 
-                            <strong>
-                                {{ cliente.nome_cliente }}
-                            </strong>
+                        <strong>
+                            {{ cliente.nome_cliente }}
+                        </strong>
 
-                        </div>
-                    </td>
-
-
-                    <td>
-                        {{ cliente.cpf }}
-                    </td>
+                    </div>
+                </td>
 
 
-                    <td>
-                        {{ cliente.telefone }}
-                    </td>
+                <td>
+                    {{ cliente.cpf }}
+                </td>
 
 
-                    <td>
-                        {{ cliente.endereco }}
-                    </td>
+                <td>
+                    {{ cliente.telefone }}
+                </td>
+                <td>
+                    {{ cliente.email or "---" }}
+                </td>
+
+                <td>
+                    {{ cliente.endereco }}
+                </td>
 
 
-                    <td>
-                        {{ cliente.cep }}
-                    </td>
+                <td>
+                    {{ cliente.cep }}
+                </td>
 
 
-                    <td>
+                <td>
 
-                        <div class="cliente-acoes">
+                    <div class="cliente-acoes">
 
-                            <a
-                                href="{{ url_for(
+                        <a href="{{ url_for(
                                     'editar_cliente',
                                     id_cliente=cliente.id_cliente
-                                ) }}"
-                                class="btn btn-secondary"
-                            >
-                                ✏️ Editar
-                            </a>
+                                ) }}" class="btn btn-secondary">
+                            Editar
+                        </a>
 
 
-                            <form
-                                action="{{ url_for(
+                        <form action="{{ url_for(
                                     'excluir_cliente',
                                     id_cliente=cliente.id_cliente
-                                ) }}"
-                                method="POST"
-                            >
-                                <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                                <button
-                                    type="submit"
-                                    class="btn btn-danger"
-                                >
-                                    🗑️ Excluir
-                                </button>
+                                ) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger">
+                                Excluir
+                            </button>
 
-                            </form>
+                        </form>
 
-                        </div>
+                    </div>
 
-                    </td>
+                </td>
 
-                </tr>
+            </tr>
 
             {% endfor %}
 
@@ -138,20 +122,14 @@ Clientes
 
 <div class="sem-clientes">
 
-    <div class="sem-clientes-icon">
-        👥
-    </div>
 
     <h2>
         Nenhum cliente cadastrado
     </h2>
 
-    <p>
-        Ainda não existem clientes cadastrados.
-        Comece adicionando o primeiro cliente da loja.
-    </p>
 
-    
+
+
 
 </div>
 

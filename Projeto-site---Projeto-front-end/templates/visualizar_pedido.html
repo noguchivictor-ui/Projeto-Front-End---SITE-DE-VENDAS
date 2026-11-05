@@ -4,18 +4,14 @@
 
 {% block content %}
 
-<h2> Detalhes do Pedido </h2>
+<h2> Detalhes do Pedido #{{ pedido['id_pedido'] }} </h2>
 
 <h3> Informações do Pedido </h3>
 
 <table>
     <tr>
-        <th> ID do Pedido </th>
-        <td> {{ pedido['id_pedido'] }} </td>
-    </tr>
-    <tr>
-        <th> ID do Cliente </th>
-        <td> {{ pedido['cliente_id'] }} </td>
+        <th> CPF do Cliente </th>
+        <td> {{ pedido['cpf_cliente'] or '—' }} </td>
     </tr>
     <tr>
         <th> Data do Pedido </th>
@@ -25,6 +21,12 @@
         <th> Status </th>
         <td> {{ pedido['status'] }} </td>
     </tr>
+    {% if 'valor_frete' in pedido.keys() %}
+    <tr>
+        <th> Frete </th>
+        <td> R$ {{ "%.2f"|format(pedido['valor_frete']) }} </td>
+    </tr>
+    {% endif %}
     <tr>
         <th> Valor Total </th>
         <td> R$ {{ "%.2f"|format(pedido['valor_total']) }} </td>
@@ -44,6 +46,16 @@
             {% if pedido['status'] == 'Pendente' %}
                 selected
             {% endif %} > Pendente
+        </option>
+        <option value="Aguardando confirmação"
+            {% if pedido['status'] == 'Aguardando confirmação' %}
+                selected
+            {% endif %} > Aguardando confirmação
+        </option>
+        <option value="Pago" 
+            {% if pedido['status'] == 'Pago' %}
+                selected
+            {% endif %} > Pago 
         </option>
         <option
             value = "Em andamento"
@@ -80,8 +92,8 @@
 <table>
     <thead>
         <tr>
-            <th> ID do Item </th>
-            <th> ID do Produto </th>
+            <th>ID do Pedido</th>
+            <th> Produto </th>
             <th> Quantidade </th>
             <th> Preço Unitário </th>
             <th> Desconto </th>
@@ -92,8 +104,8 @@
         {% for item in itens_pedido %}
 
         <tr>
-            <td> {{ item['id_item'] }} </td>
-            <td> {{ item['produto_id'] }} </td>
+            <td>{{ pedido['id_pedido'] }}</td>
+            <td> {{ item['nome_produto'] or 'Produto removido' }} </td>
             <td> {{ item['quantidade'] }} </td>
             <td> R$ {{ "%.2f"|format(item['preco_unitario']) }} </td>
             <td> R$ {{ "%.2f"|format(item['desconto']) }} </td>

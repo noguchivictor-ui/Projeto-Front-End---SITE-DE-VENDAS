@@ -1,4 +1,3 @@
-
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -41,6 +40,11 @@ def conexao_segura():
 def criar_banco():
     with conexao_segura() as banco:
         banco.executescript("""
+            CREATE TABLE IF NOT EXISTS categorias (
+                id_categoria INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome_categoria TEXT NOT NULL UNIQUE COLLATE NOCASE
+            );
+
             CREATE TABLE IF NOT EXISTS produtos (
                 id_produto INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome_produto TEXT NOT NULL,
@@ -50,7 +54,11 @@ def criar_banco():
                 imagem TEXT,
                 ativo INTEGER NOT NULL DEFAULT 1,
                 mais_vendido INTEGER NOT NULL DEFAULT 0,
-                preco_promocional REAL DEFAULT NULL
+                preco_promocional REAL DEFAULT NULL,
+                categoria_id INTEGER,
+                FOREIGN KEY (categoria_id)
+                    REFERENCES categorias (id_categoria)
+                    ON DELETE SET NULL
             );
 
             CREATE TABLE IF NOT EXISTS clientes (
@@ -59,7 +67,8 @@ def criar_banco():
                 cpf TEXT NOT NULL UNIQUE,
                 telefone TEXT NOT NULL,
                 endereco TEXT NOT NULL,
-                cep TEXT NOT NULL
+                cep TEXT NOT NULL,
+                email TEXT
             );
 
             CREATE TABLE IF NOT EXISTS pedido (
@@ -68,6 +77,7 @@ def criar_banco():
                 data_pedido TEXT NOT NULL,
                 status TEXT NOT NULL,
                 valor_total REAL NOT NULL,
+                valor_frete REAL NOT NULL DEFAULT 0,
                 FOREIGN KEY (cliente_id)
                     REFERENCES clientes (id_cliente)
             );
@@ -128,6 +138,7 @@ def criar_banco():
                     REFERENCES clientes (id_cliente)
                     ON DELETE CASCADE
             );
+
             CREATE TABLE IF NOT EXISTS tokens_redefinicao_senha (
                 id_token INTEGER PRIMARY KEY AUTOINCREMENT,
                 tipo_conta TEXT NOT NULL
@@ -140,8 +151,7 @@ def criar_banco():
             );
 
             CREATE INDEX IF NOT EXISTS idx_tokens_redefinicao_hash
-                ON tokens_redefinicao_senha (token_hash
-            );
+                ON tokens_redefinicao_senha (token_hash);
         """)
 
         # Migrações para bancos já existentes.
@@ -152,6 +162,14 @@ def criar_banco():
         nomes_colunas = {
             coluna["name"] for coluna in colunas
         }
+
+        if "categoria_id" not in nomes_colunas:
+            banco.execute("""
+                ALTER TABLE produtos
+                ADD COLUMN categoria_id INTEGER
+                REFERENCES categorias (id_categoria)
+                ON DELETE SET NULL
+            """)
 
         if "imagem" not in nomes_colunas:
             banco.execute(
@@ -175,6 +193,19 @@ def criar_banco():
                 ALTER TABLE produtos
                 ADD COLUMN preco_promocional REAL DEFAULT NULL
             """)
+
+        colunas_clientes = banco.execute(
+            "PRAGMA table_info(clientes)"
+        ).fetchall()
+
+        nomes_colunas_clientes = {
+            coluna["name"] for coluna in colunas_clientes
+        }
+
+        if "email" not in nomes_colunas_clientes:
+            banco.execute(
+                "ALTER TABLE clientes ADD COLUMN email TEXT"
+            )
 
         colunas_combos = banco.execute(
             "PRAGMA table_info(combos)"
@@ -200,12 +231,48 @@ def criar_banco():
 # PRODUTOS
 # ==================================================
 
+def listar_categorias():
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT id_categoria, nome_categoria
+            FROM categorias
+            ORDER BY nome_categoria COLLATE NOCASE
+        """).fetchall()
+
+
+def buscar_categoria(id_categoria):
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT id_categoria, nome_categoria
+            FROM categorias
+            WHERE id_categoria = ?
+        """, (id_categoria,)).fetchone()
+
+
+def adicionar_categoria(nome_categoria):
+    nome_categoria = (nome_categoria or "").strip()
+
+    if not nome_categoria:
+        raise ValueError("Informe o nome da categoria.")
+
+    with conexao_segura() as banco:
+        cursor = banco.execute("""
+            INSERT INTO categorias (nome_categoria)
+            VALUES (?)
+        """, (nome_categoria,))
+
+        return cursor.lastrowid
+
 def listar_produtos():
     with conexao_segura() as banco:
         produtos = banco.execute("""
-            SELECT *
+            SELECT
+                produtos.*,
+                categorias.nome_categoria
             FROM produtos
-            ORDER BY id_produto DESC
+            LEFT JOIN categorias
+                ON categorias.id_categoria = produtos.categoria_id
+            ORDER BY produtos.id_produto DESC
         """).fetchall()
 
     return produtos
@@ -259,7 +326,12 @@ def buscar_produto(id_produto):
 
 
 def adicionar_produto(
-    nome_produto, descricao, preco, estoque, imagem
+    nome_produto,
+    descricao,
+    preco,
+    estoque,
+    imagem,
+    categoria_id=None
 ):
     with conexao_segura() as banco:
         cursor = banco.execute("""
@@ -269,17 +341,19 @@ def adicionar_produto(
                 preco,
                 estoque,
                 imagem,
+                categoria_id,
                 ativo,
                 mais_vendido,
                 preco_promocional
             )
-            VALUES (?, ?, ?, ?, ?, 1, 0, NULL)
+            VALUES (?, ?, ?, ?, ?, ?, 1, 0, NULL)
         """, (
             nome_produto,
             descricao,
             preco,
             estoque,
-            imagem
+            imagem,
+            categoria_id
         ))
 
         return cursor.lastrowid
@@ -291,7 +365,8 @@ def atualizar_produto(
     descricao,
     preco,
     estoque,
-    imagem
+    imagem,
+    categoria_id=None
 ):
     # Preserva a marcação de mais vendido
     # e o preço promocional já cadastrados.
@@ -302,7 +377,8 @@ def atualizar_produto(
                 descricao = ?,
                 preco = ?,
                 estoque = ?,
-                imagem = ?
+                imagem = ?,
+                categoria_id = ?
             WHERE id_produto = ?
         """, (
             nome_produto,
@@ -310,6 +386,7 @@ def atualizar_produto(
             preco,
             estoque,
             imagem,
+            categoria_id,
             id_produto
         ))
 
@@ -379,9 +456,21 @@ def excluir_produto(id_produto):
 def listar_clientes():
     with conexao_segura() as banco:
         clientes = banco.execute("""
-            SELECT *
+            SELECT
+                clientes.id_cliente,
+                clientes.nome_cliente,
+                clientes.cpf,
+                clientes.telefone,
+                clientes.endereco,
+                clientes.cep,
+                COALESCE(
+                    clientes.email,
+                    contas_clientes.email
+                ) AS email
             FROM clientes
-            ORDER BY id_cliente DESC
+            LEFT JOIN contas_clientes
+                ON contas_clientes.cliente_id = clientes.id_cliente
+            ORDER BY clientes.id_cliente DESC
         """).fetchall()
 
     return clientes
@@ -392,8 +481,11 @@ def adicionar_cliente(
     telefone,
     cpf,
     cep,
-    endereco
+    endereco,
+    email=None
 ):
+    email = email.strip().lower() if email else None
+
     with conexao_segura() as banco:
         banco.execute("""
             INSERT INTO clientes (
@@ -401,15 +493,17 @@ def adicionar_cliente(
                 cpf,
                 telefone,
                 endereco,
-                cep
+                cep,
+                email
             )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             nome_cliente,
             cpf,
             telefone,
             endereco,
-            cep
+            cep,
+            email
         ))
 
 
@@ -419,8 +513,11 @@ def atualizar_cliente(
     telefone,
     cpf,
     cep,
-    endereco
+    endereco,
+    email=None
 ):
+    email = email.strip().lower() if email else None
+
     with conexao_segura() as banco:
         banco.execute("""
             UPDATE clientes
@@ -428,7 +525,8 @@ def atualizar_cliente(
                 telefone = ?,
                 cpf = ?,
                 cep = ?,
-                endereco = ?
+                endereco = ?,
+                email = COALESCE(?, email)
             WHERE id_cliente = ?
         """, (
             nome_cliente,
@@ -436,6 +534,7 @@ def atualizar_cliente(
             cpf,
             cep,
             endereco,
+            email,
             id_cliente
         ))
 
@@ -463,15 +562,134 @@ def excluir_cliente(id_cliente):
 # PEDIDOS
 # ==================================================
 
-def listar_pedido():
+# data_pedido é salva como texto "dd/mm/aaaa hh:mm". Esta expressão a
+# converte para "aaaa-mm-dd", que pode ser comparada em ordem de data.
+_DATA_ISO_PEDIDO = (
+    "substr(p.data_pedido, 7, 4) || '-' || "
+    "substr(p.data_pedido, 4, 2) || '-' || "
+    "substr(p.data_pedido, 1, 2)"
+)
+
+
+def listar_pedido(
+    data_inicio=None,
+    data_fim=None,
+    status=None,
+    busca=None
+):
+    """
+    Lista pedidos com filtros opcionais.
+
+    data_inicio / data_fim: texto "aaaa-mm-dd" (inclusivos).
+    status: nome exato do status (ex.: "Pago").
+    busca: número do pedido, nome/CPF do cliente ou nome de produto.
+    """
+    condicoes = []
+    parametros = []
+
+    if data_inicio:
+        condicoes.append(f"{_DATA_ISO_PEDIDO} >= ?")
+        parametros.append(data_inicio)
+
+    if data_fim:
+        condicoes.append(f"{_DATA_ISO_PEDIDO} <= ?")
+        parametros.append(data_fim)
+
+    if status:
+        condicoes.append("p.status = ?")
+        parametros.append(status)
+
+    if busca:
+        termo = f"%{busca}%"
+        condicoes.append("""(
+            CAST(p.id_pedido AS TEXT) = ?
+            OR c.nome_cliente LIKE ?
+            OR c.cpf LIKE ?
+            OR EXISTS (
+                SELECT 1
+                FROM itens_pedidos i
+                JOIN produtos pr ON pr.id_produto = i.produto_id
+                WHERE i.pedido_id = p.id_pedido
+                  AND pr.nome_produto LIKE ?
+            )
+        )""")
+        parametros.extend([busca.lstrip("#"), termo, termo, termo])
+
+    where = ("WHERE " + " AND ".join(condicoes)) if condicoes else ""
+
     with conexao_segura() as banco:
-        pedidos = banco.execute("""
-            SELECT *
-            FROM pedido
-            ORDER BY id_pedido DESC
-        """).fetchall()
+        pedidos = banco.execute(f"""
+            SELECT p.*,
+                   c.cpf AS cpf_cliente,
+                   c.nome_cliente AS nome_cliente
+            FROM pedido p
+            LEFT JOIN clientes c
+                ON c.id_cliente = p.cliente_id
+            {where}
+            ORDER BY p.id_pedido DESC
+        """, parametros).fetchall()
 
     return pedidos
+
+
+def _colunas_de(banco, tabela):
+    return {
+        linha["name"]
+        for linha in banco.execute(f"PRAGMA table_info({tabela})")
+    }
+
+
+def resumo_itens_pedidos(ids_pedidos):
+    """
+    Devolve {id_pedido: [ {"nome", "quantidade", "tipo"} ... ]}.
+    Itens vindos de um combo são agrupados em uma única linha
+    com tipo "Combo".
+    """
+    ids_pedidos = list(ids_pedidos)
+    resumo = {id_pedido: [] for id_pedido in ids_pedidos}
+
+    if not ids_pedidos:
+        return resumo
+
+    with conexao_segura() as banco:
+        tem_combo = "combo_nome" in _colunas_de(banco, "itens_pedidos")
+        coluna_combo = "i.combo_nome" if tem_combo else "NULL"
+        marcas = ", ".join("?" for _ in ids_pedidos)
+
+        linhas = banco.execute(f"""
+            SELECT i.pedido_id,
+                   i.quantidade,
+                   pr.nome_produto,
+                   {coluna_combo} AS combo_nome
+            FROM itens_pedidos i
+            LEFT JOIN produtos pr ON pr.id_produto = i.produto_id
+            WHERE i.pedido_id IN ({marcas})
+            ORDER BY i.id_item
+        """, ids_pedidos).fetchall()
+
+    combos_vistos = set()
+
+    for linha in linhas:
+        lista = resumo[linha["pedido_id"]]
+
+        if linha["combo_nome"]:
+            chave = (linha["pedido_id"], linha["combo_nome"])
+            if chave in combos_vistos:
+                continue
+            combos_vistos.add(chave)
+            lista.append({
+                "nome": linha["combo_nome"],
+                "quantidade": None,
+                "tipo": "Combo",
+            })
+        else:
+            lista.append({
+                "nome": linha["nome_produto"] or "Produto removido",
+                "quantidade": linha["quantidade"],
+                "tipo": "Produto",
+            })
+
+    return resumo
 
 
 def adicionar_pedido(
@@ -526,9 +744,11 @@ def atualizar_pedido(
 def buscar_pedido(id_pedido):
     with conexao_segura() as banco:
         pedido = banco.execute("""
-            SELECT *
-            FROM pedido
-            WHERE id_pedido = ?
+            SELECT p.*, c.cpf AS cpf_cliente
+            FROM pedido p
+            LEFT JOIN clientes c
+                ON c.id_cliente = p.cliente_id
+            WHERE p.id_pedido = ?
         """, (id_pedido,)).fetchone()
 
     return pedido
@@ -558,10 +778,13 @@ def excluir_pedido(id_pedido):
 def listar_itens_pedidos(id_pedido):
     with conexao_segura() as banco:
         itens = banco.execute("""
-            SELECT *
-            FROM itens_pedidos
-            WHERE pedido_id = ?
-            ORDER BY id_item DESC
+            SELECT i.*,
+                   pr.nome_produto AS nome_produto
+            FROM itens_pedidos i
+            LEFT JOIN produtos pr
+                ON pr.id_produto = i.produto_id
+            WHERE i.pedido_id = ?
+            ORDER BY i.id_item DESC
         """, (id_pedido,)).fetchall()
 
     return itens
@@ -695,6 +918,7 @@ def _completar_dados_combo(banco, registro):
             for item in itens
         )
     )
+
     # Quantos combos completos ainda podem ser vendidos.
     combo["max_unidades"] = (
         min(
@@ -888,6 +1112,14 @@ def excluir_combo(id_combo):
 
 CONFIG_PADRAO = {
     "nome_loja": "Minha Loja",
+    "cor_tema": "#2738F5",
+    "cor_fundo": "#F4F5F8",
+    "fonte_h1": "familjen",
+    "frete_fixo": "0.00",
+    "frete_endereco_origem": "",
+    "frete_origem_lat": "",
+    "frete_origem_lon": "",
+    "frete_faixas": "[]",
     "logo": "",
     "logo_proporcao": "quadrado",
     "mostrar_nome": "1",
@@ -896,10 +1128,27 @@ CONFIG_PADRAO = {
     "banner_tamanho": "120",
     "banner_titulo": "Tudo o que você precisa, num só pedido.",
     "banner_texto": (
-        "Escolha os produtos, ajuste as quantidades no carrinho "
-        "e finalize em poucos passos."
+        "Descubra nossos produtos e aproveite "
+        "ofertas especiais para você."
     ),
+    "pix_chave": "",
+    "pix_nome": "",
+    "pix_cidade": "",
+    "pix_whatsapp": "",
 }
+
+
+def cor_hex_valida(valor):
+    """Aceita somente cores hexadecimais no formato #RRGGBB."""
+    valor = str(valor or "")
+    return (
+        len(valor) == 7
+        and valor.startswith("#")
+        and all(caractere in "0123456789abcdefABCDEF" for caractere in valor[1:])
+    )
+
+
+FONTES_H1 = {"familjen", "arial", "georgia", "verdana", "courier"}
 
 TAMANHO_IMAGEM_MIN = 40
 TAMANHO_IMAGEM_MAX = 400
@@ -928,10 +1177,15 @@ def obter_config():
     for linha in linhas:
         config[linha["chave"]] = linha["valor"] or ""
 
-    # Garante que a proporção seja válida.
+    if not cor_hex_valida(config.get("cor_tema")):
+        config["cor_tema"] = CONFIG_PADRAO["cor_tema"]
+
+    if config.get("fonte_h1") not in FONTES_H1:
+        config["fonte_h1"] = CONFIG_PADRAO["fonte_h1"]
+
     if config.get("logo_proporcao") not in PROPORCOES_LOGO:
         config["logo_proporcao"] = "quadrado"
-    
+
     if config.get("banner_proporcao") not in PROPORCOES_LOGO:
         config["banner_proporcao"] = "quadrado"
 
@@ -939,10 +1193,11 @@ def obter_config():
         tamanho = int(config.get("banner_tamanho"))
     except (TypeError, ValueError):
         tamanho = int(CONFIG_PADRAO["banner_tamanho"])
-    config["banner_tamanho"] = str(
-        min(TAMANHO_IMAGEM_MAX, max(TAMANHO_IMAGEM_MIN, tamanho)))
 
-    # Garante um valor válido para a exibição do nome.
+    config["banner_tamanho"] = str(
+        min(TAMANHO_IMAGEM_MAX, max(TAMANHO_IMAGEM_MIN, tamanho))
+    )
+
     if config.get("mostrar_nome") not in ("0", "1"):
         config["mostrar_nome"] = "1"
 
@@ -969,15 +1224,27 @@ def salvar_config(valores):
 
             if chave == "banner_proporcao":
                 if valor not in PROPORCOES_LOGO:
-                    raise ValueError("Proporção da imagem inválida.")
+                    raise ValueError(
+                        "Proporção da imagem inválida."
+                    )
 
             if chave == "banner_tamanho":
                 try:
                     valor = int(valor)
                 except (TypeError, ValueError):
-                    raise ValueError("Tamanho da imagem inválido.")
-                if not (TAMANHO_IMAGEM_MIN <= valor <= TAMANHO_IMAGEM_MAX):
-                    raise ValueError("Tamanho fora do limite permitido.")
+                    raise ValueError(
+                        "Tamanho da imagem inválido."
+                    )
+
+                if not (
+                    TAMANHO_IMAGEM_MIN
+                    <= valor
+                    <= TAMANHO_IMAGEM_MAX
+                ):
+                    raise ValueError(
+                        "Tamanho fora do limite permitido."
+                    )
+
             if chave == "mostrar_nome":
                 valor = str(valor)
 
@@ -985,6 +1252,12 @@ def salvar_config(valores):
                     raise ValueError(
                         "Valor inválido para mostrar_nome."
                     )
+
+            if chave in ("cor_tema", "cor_fundo") and not cor_hex_valida(valor):
+                raise ValueError("Selecione uma cor válida para a loja.")
+
+            if chave == "fonte_h1" and valor not in FONTES_H1:
+                raise ValueError("Selecione uma fonte válida para os títulos.")
 
             if valor is not None:
                 valor = str(valor)
@@ -1052,6 +1325,47 @@ def buscar_administrador_por_email(email):
             WHERE email = ?
         """, (email.strip().lower(),)).fetchone()
 
+def buscar_administrador_por_id(id_admin):
+    with conexao_segura() as banco:
+        return banco.execute("""
+            SELECT *
+            FROM administradores
+            WHERE id_admin = ?
+        """, (id_admin,)).fetchone()
+
+
+def atualizar_email_administrador(id_admin, novo_email):
+    """Troca o e-mail do administrador. Levanta ValueError se já existir."""
+    novo_email = novo_email.strip().lower()
+
+    with conexao_segura() as banco:
+        repetido = banco.execute("""
+            SELECT id_admin
+            FROM administradores
+            WHERE email = ? AND id_admin <> ?
+        """, (novo_email, id_admin)).fetchone()
+
+        if repetido:
+            raise ValueError("Este e-mail já está em uso.")
+
+        cursor = banco.execute("""
+            UPDATE administradores
+            SET email = ?
+            WHERE id_admin = ?
+        """, (novo_email, id_admin))
+
+        return cursor.rowcount == 1
+
+
+def atualizar_senha_administrador(id_admin, nova_senha_hash):
+    with conexao_segura() as banco:
+        cursor = banco.execute("""
+            UPDATE administradores
+            SET senha_hash = ?
+            WHERE id_admin = ?
+        """, (nova_senha_hash, id_admin))
+
+        return cursor.rowcount == 1
 
 def criar_administrador_inicial(nome, email, senha_hash):
     with conexao_segura() as banco:
@@ -1079,6 +1393,7 @@ def criar_administrador_inicial(nome, email, senha_hash):
 
         return True
 
+
 # ==================================================
 # RECUPERAÇÃO E REDEFINIÇÃO DE SENHA
 # ==================================================
@@ -1097,7 +1412,6 @@ def registrar_token_redefinicao(
     O token original deve ser enviado ao usuário
     por um canal seguro, como e-mail.
     """
-
     if tipo_conta not in ("cliente", "admin"):
         raise ValueError("Tipo de conta inválido.")
 
@@ -1108,8 +1422,6 @@ def registrar_token_redefinicao(
     ).isoformat()
 
     with conexao_segura() as banco:
-        # Invalida tokens anteriores ainda não utilizados
-        # para a mesma conta.
         banco.execute("""
             UPDATE tokens_redefinicao_senha
             SET usado_em = ?
@@ -1145,7 +1457,6 @@ def redefinir_senha_com_token(
     estiver dentro do prazo e não tiver sido utilizado.
     O token é consumido na mesma transação.
     """
-
     agora = datetime.now(timezone.utc).isoformat()
 
     with conexao_segura() as banco:
@@ -1206,6 +1517,7 @@ def redefinir_senha_com_token(
         """, (agora, token["id_token"]))
 
         return True
+
 
 # ==================================================
 # INICIALIZAÇÃO DIRETA DO BANCO

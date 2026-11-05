@@ -1,74 +1,82 @@
-
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{% block title %}Sistema de Vendas{% endblock %}</title>
+    <title>{% block title %}Painel{% endblock %} · {{ loja.nome_loja }}</title>
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
 <body>
 
-    <header>
+{% set ep = request.endpoint or '' %}
 
-        <div class="logo">
-            Sistema de Vendas
+<div class="admin">
+
+    <aside class="admin-lateral">
+
+        <a href="{{ url_for('admin_produtos') }}" class="admin-marca">
+            <span class="admin-marca-selo" aria-hidden="true">{{ loja.nome_loja[:1]|upper }}</span>
+            <span>
+                {{ loja.nome_loja }}
+                <small>Painel</small>
+            </span>
+        </a>
+
+        <nav class="menu" aria-label="Menu do painel">
+            <a href="{{ url_for('admin_produtos') }}"
+               class="{{ 'ativo' if ep in ('admin_produtos', 'cadastrar_produtos', 'editar_produto') }}">Produtos</a>
+
+            <a href="{{ url_for('clientes') }}"
+               class="{{ 'ativo' if ep in ('clientes', 'editar_cliente') }}">Clientes</a>
+
+            <a href="{{ url_for('pedido') }}"
+               class="{{ 'ativo' if ep in ('pedido', 'visualizar_pedido') }}">Pedidos</a>
+
+            <a href="{{ url_for('admin_listar_combos') }}"
+               class="{{ 'ativo' if ep in ('admin_listar_combos', 'admin_cadastrar_combo', 'admin_editar_combo') }}">Combos</a>
+
+            <a href="{{ url_for('admin_promocoes') }}"
+               class="{{ 'ativo' if ep == 'admin_promocoes' }}">Promoções</a>
+
+            <a href="{{ url_for('admin_personalizar') }}"
+               class="{{ 'ativo' if ep == 'admin_personalizar' }}">Aparência</a>
+            <a href="{{ url_for('admin_pix') }}"
+               class="{{ 'ativo' if ep == 'admin_pix' }}">Pix</a>
+
+            <a href="{{ url_for('admin_frete') }}"
+               class="{{ 'ativo' if ep == 'admin_frete' }}">Frete</a>
+            <a href="{{ url_for('admin_conta') }}"
+               class="{{ 'ativo' if ep == 'admin_conta' }}">Minha conta</a>
+        </nav>
+
+        <div class="admin-rodape-lateral">
+            <a href="{{ url_for('index') }}" target="_blank" rel="noopener noreferrer">Ver loja</a>
+
+            <form method="POST" action="{{ url_for('logout_admin') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Sair</button>
+            </form>
         </div>
 
-        <nav class="menu">
-
-            <a href="{{ url_for('index') }}">
-                Ver loja |
-            </a>
-
-            <a href="{{ url_for('admin_produtos') }}">
-                Produtos    |
-            </a>
-
-            <a href="{{ url_for('clientes') }}">
-                Clientes    |
-            </a>
-
-            <a href="{{ url_for('pedido') }}">
-                Pedidos     |
-            </a>
-            <a href="{{ url_for('admin_listar_combos') }}">
-                Combos      |
-            </a>
-
-            <a href="{{ url_for('admin_promocoes') }}">
-                Promoções/Mais Vendidos     |
-            </a>
-            <a href="{{ url_for('admin_personalizar') }}">
-                Aparência
-            </a>
-             
-
-
-        </nav>
-    </header>
+    </aside>
 
     <main class="container">
 
         {% with mensagens = get_flashed_messages(with_categories=true) %}
-
-            {% if mensagens %}
-
-                {% for categoria, mensagem in mensagens %}
-                    <p class="{{ categoria }}">
-                        {{ mensagem }}
-                    </p>
-                {% endfor %}
-
-            {% endif %}
-
+            {% for categoria, mensagem in mensagens %}
+                <p class="{{ categoria }}">{{ mensagem }}</p>
+            {% endfor %}
         {% endwith %}
 
         {% block content %}
@@ -76,11 +84,7 @@
 
     </main>
 
-    <footer>
-
-        Sistema de Vendas
-
-    </footer>
+</div>
 
 </body>
 

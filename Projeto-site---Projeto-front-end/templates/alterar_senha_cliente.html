@@ -1,0 +1,44 @@
+{% extends "loja_base.html" %}
+
+{% block title %}Alterar senha{% endblock %}
+
+{% block content %}
+<section class="formulario">
+    <h1>Alterar senha</h1>
+
+    <form method="POST" action="{{ url_for('alterar_senha_cliente') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="senha_atual">Senha atual</label>
+        <input
+            type="password"
+            id="senha_atual"
+            name="senha_atual"
+            autocomplete="current-password"
+            required
+        >
+
+        <label for="nova_senha">Nova senha</label>
+        <input
+            type="password"
+            id="nova_senha"
+            name="nova_senha"
+            autocomplete="new-password"
+            required
+        >
+
+        <label for="confirmar_senha">Confirme a nova senha</label>
+        <input
+            type="password"
+            id="confirmar_senha"
+            name="confirmar_senha"
+            autocomplete="new-password"
+            required
+        >
+
+        <button type="submit" class="btn btn-principal">
+            Salvar nova senha
+        </button>
+    </form>
+</section>
+{% endblock %}

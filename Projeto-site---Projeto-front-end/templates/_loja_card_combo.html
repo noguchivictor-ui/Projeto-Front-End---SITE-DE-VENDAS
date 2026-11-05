@@ -15,7 +15,7 @@
             >
         {% else %}
             <div class="imagem-placeholder">
-                🎁
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
                 <span>Combo</span>
             </div>
         {% endif %}
@@ -25,9 +25,9 @@
 
         <h3>{{ c['nome'] }}</h3>
 
-        <p class="card-descricao">
-            {{ c['descricao'] if c['descricao'] else 'Leve tudo junto e pague menos.' }}
-        </p>
+        {% if c['descricao'] %}
+            <p class="card-descricao">{{ c['descricao'] }}</p>
+        {% endif %}
 
         <ul class="combo-itens">
             {% for i in c['itens'] %}
@@ -97,7 +97,7 @@
                 >
 
                 <button type="submit" class="btn btn-principal">
-                    Adicionar ao carrinho
+                    Adicionar
                 </button>
 
             </form>

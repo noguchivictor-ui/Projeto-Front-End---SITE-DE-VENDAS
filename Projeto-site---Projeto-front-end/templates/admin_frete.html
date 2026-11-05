@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Configurar frete{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Configurar frete</h1>
+    <p>
+        O frete é calculado pela distância entre a loja e o CEP do cliente.
+        Serviços gratuitos, sem cobrança.
+    </p>
+</div>
+
+<div class="cadastro-container">
+    <div class="cadastro-card">
+        <form method="POST" class="formulario-produto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="campo">
+                <label for="frete_endereco_origem">CEP da loja</label>
+                <input type="text" id="frete_endereco_origem" name="frete_endereco_origem"
+                       inputmode="numeric" maxlength="9" placeholder="00000000"
+                       value="{{ config.get('frete_endereco_origem', '') }}">
+                <small>De onde saem as entregas. Necessário para usar as faixas de distância.</small>
+            </div>
+
+            <div class="campo">
+                <label for="frete_fixo">Frete padrão (R$)</label>
+                <input type="number" id="frete_fixo" name="frete_fixo"
+                       min="0" step="0.01" required
+                       value="{{ config.get('frete_fixo', '0.00') }}">
+                <small>
+                    Usado quando não há faixa para a distância ou quando o CEP
+                    não é encontrado. Com 0,00 o frete aparece como grátis.
+                </small>
+            </div>
+
+            <div class="campo">
+                <label>Faixas de distância</label>
+                <div id="faixas" class="faixas-lista"></div>
+                <button type="button" id="faixa-adicionar" class="botao-voltar">+ Adicionar faixa</button>
+                <small>
+                    Exemplo: de 0 km até 10 km custa R$ 8,00; de 10 km até 50 km custa R$ 20,00.
+                    A distância é em linha reta.
+                </small>
+            </div>
+
+            <div class="botoes-formulario">
+                <button type="submit" class="botao-cadastrar">Salvar frete</button>
+                <a href="{{ url_for('admin_personalizar') }}" class="botao-voltar">Voltar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="dados-faixas" data-faixas="{{ faixas|tojson|forceescape }}" hidden></div>
+
+<script>
+(function () {
+    var caixa = document.getElementById("faixas");
+    var dados = document.getElementById("dados-faixas");
+    var faixas = JSON.parse(dados.getAttribute("data-faixas") || "[]");
+
+    function campo(nome, rotulo, valor, passo) {
+        var rotuloEl = document.createElement("label");
+        rotuloEl.className = "faixa-campo";
+        rotuloEl.appendChild(document.createTextNode(rotulo));
+        var entrada = document.createElement("input");
+        entrada.type = "number";
+        entrada.name = nome;
+        entrada.min = "0";
+        entrada.step = passo;
+        entrada.value = valor;
+        rotuloEl.appendChild(entrada);
+        return rotuloEl;
+    }
+
+    function novaLinha(f) {
+        f = f || {de: "", ate: "", valor: ""};
+        var linha = document.createElement("div");
+        linha.className = "faixa-linha";
+        linha.appendChild(campo("faixa_de", "De (km)", f.de, "0.1"));
+        linha.appendChild(campo("faixa_ate", "Até (km)", f.ate, "0.1"));
+        linha.appendChild(campo("faixa_valor", "Custa (R$)", f.valor, "0.01"));
+        var remover = document.createElement("button");
+        remover.type = "button";
+        remover.className = "combo-remover";
+        remover.textContent = "Remover";
+        remover.addEventListener("click", function () { linha.remove(); });
+        linha.appendChild(remover);
+        caixa.appendChild(linha);
+    }
+
+    document.getElementById("faixa-adicionar").addEventListener("click", function () {
+        novaLinha();
+    });
+    faixas.forEach(novaLinha);
+})();
+</script>
+
+{% endblock %}

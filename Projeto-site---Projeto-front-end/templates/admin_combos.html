@@ -26,6 +26,15 @@
 
     <article class="produto-card">
 
+        <div class="produto-imagem">
+            {% if combo['imagem'] %}
+            <img src="{{ url_for('static', filename='imagens/' ~ combo['imagem']) }}"
+                alt="Foto do combo {{ combo['nome'] }}">
+            {% else %}
+            <span>Sem foto</span>
+            {% endif %}
+        </div>
+
         <div class="produto-info">
 
             <h3>{{ combo['nome'] }}</h3>
@@ -38,6 +47,14 @@
 
             <p class="produto-preco">
                 R$ {{ "%.2f"|format(combo['preco']|float) }}
+            </p>
+
+            <p class="limite-combo">
+                {% if combo['max_unidades'] > 0 %}
+                    {{ combo['max_unidades'] }} combo{{ 's' if combo['max_unidades'] != 1 }} disponível{{ 'is' if combo['max_unidades'] != 1 else '' }}
+                {% else %}
+                    Limite: 0 (sem estoque para montar)
+                {% endif %}
             </p>
 
             {% if combo['ativo'] %}

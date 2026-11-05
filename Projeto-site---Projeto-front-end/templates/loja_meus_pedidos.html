@@ -4,46 +4,62 @@
 {% block content %}
 
 <h1>Meus pedidos</h1>
-<p class="sub">Digite seu CPF para ver o histórico e o status dos seus pedidos.</p>
 
-<form method="GET" action="{{ url_for('meus_pedidos') }}" class="busca busca-grande">
-    <label for="cpf" class="sr-only">CPF</label>
-    <input type="text" id="cpf" name="cpf" maxlength="11" inputmode="numeric" pattern="\d{11}"
-           placeholder="CPF (somente números)" value="{{ request.args.get('cpf', '') }}" required>
-    <button type="submit" class="btn btn-principal">Consultar</button>
-</form>
-        <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-{% if request.args.get('cpf') %}
-    {% if pedidos %}
-        
-        <div class="lista-pedidos">
-            {% for pedido in pedidos %}
+{% if pedidos %}
+    <div class="lista-pedidos">
+        {% for pedido in pedidos %}
             <article class="pedido-card">
                 <div class="pedido-topo">
                     <h3>Pedido #{{ pedido['id_pedido'] }}</h3>
-                    <span class="status status-{{ pedido['status']|lower|replace(' ', '-') }}">{{ pedido['status'] }}</span>
+
+                    <span class="status status-{{ pedido['status']|lower|replace(' ', '-') }}">
+                        {{ pedido['status'] }}
+                    </span>
                 </div>
+
                 <p class="sub">Feito em {{ pedido['data_pedido'] }}</p>
+
                 <div class="resumo-linha resumo-total">
                     <span>Total</span>
-                    <strong>R$ {{ "%.2f"|format(pedido['valor_total']) }}</strong>
+                    <strong>
+                        R$ {{ "%.2f"|format(pedido['valor_total']|float) }}
+                    </strong>
                 </div>
-                <a href="{{ url_for('pedido_confirmado', id_pedido=pedido['id_pedido'], cpf=request.args.get('cpf')) }}"
-                   class="btn btn-contorno btn-pequeno">Ver detalhes</a>
+
+                <a
+                    href="{{ url_for(
+                        'pedido_confirmado',
+                        id_pedido=pedido['id_pedido'],
+                        cpf=cpf
+                    ) }}"
+                    class="btn btn-contorno btn-pequeno"
+                >
+                    Ver detalhes
+                </a>
+
+                {% if pedido['status'] in ('Pendente', 'Aguardando confirmação') %}
+                    <a
+                        href="{{ url_for(
+                            'pagamento_pix',
+                            id_pedido=pedido['id_pedido'],
+                            cpf=cpf
+                        ) }}"
+                        class="btn btn-principal btn-pequeno"
+                    >
+                        Pagar com Pix
+                    </a>
+                {% endif %}
             </article>
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="vazio">
-            <h3>Nenhum pedido encontrado</h3>
-            <p>Confira se o CPF está correto ou faça seu primeiro pedido.</p>
-            <a href="{{ url_for('produtos') }}" class="btn btn-principal">Ver produtos</a>
-        </div>
-    {% endif %}
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="vazio">
+        <h3>Você ainda não tem pedidos</h3>
+        <p>Quando fizer uma compra, ela aparecerá aqui.</p>
+        <a href="{{ url_for('produtos') }}" class="btn btn-principal">
+            Ver produtos
+        </a>
+    </div>
 {% endif %}
 
 {% endblock %}

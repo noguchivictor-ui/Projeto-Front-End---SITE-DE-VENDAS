@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Pagamento Pix{% endblock %}
+{% block content %}
+<div class="titulo-pagina">
+    <h1>Pagamento Pix</h1>
+    <p>Cadastre a chave que vai receber os pagamentos.</p>
+</div>
+
+<div class="cadastro-container">
+  <div class="cadastro-card">
+    <form method="POST" class="formulario-produto">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="campo">
+            <label for="pix_chave">Chave Pix</label>
+            <input type="text" id="pix_chave" name="pix_chave" maxlength="77" required value="{{ config.pix_chave }}">
+            <small>CPF/CNPJ (só números), e-mail, telefone (+5511999999999) ou chave aleatória.</small>
+        </div>
+        <div class="campo">
+            <label for="pix_nome">Nome do recebedor</label>
+            <input type="text" id="pix_nome" name="pix_nome" maxlength="25" required value="{{ config.pix_nome }}">
+        </div>
+        <div class="campo">
+            <label for="pix_cidade">Cidade do recebedor</label>
+            <input type="text" id="pix_cidade" name="pix_cidade" maxlength="15" required value="{{ config.pix_cidade }}">
+        </div>
+        <div class="campo">
+            <label for="pix_whatsapp">WhatsApp da loja</label>
+            <input type="tel" id="pix_whatsapp" name="pix_whatsapp"
+                    inputmode="numeric" maxlength="16" required
+                    value="{{ config.pix_whatsapp }}">
+            <small>Com DDD, ex.: 11987654321. O cliente avisa você por aqui depois de pagar.</small>
+        </div>
+        <div class="botoes-formulario">
+            <button type="submit" class="botao-cadastrar">Salvar</button>
+        </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

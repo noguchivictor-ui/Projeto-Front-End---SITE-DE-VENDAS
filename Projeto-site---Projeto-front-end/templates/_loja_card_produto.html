@@ -1,6 +1,5 @@
-
 {# Card de produto.
-   Usado em loja_home.html e loja_produtos.html #}
+Usado em loja_home.html e loja_produtos.html #}
 
 <article class="card">
 
@@ -8,32 +7,32 @@
     <div class="card-imagem">
 
         {# Calcula o desconto quando existe um preço promocional.
-           Pressupõe que preco_promocional seja armazenado no produto. #}
+        Pressupõe que preco_promocional seja armazenado no produto. #}
 
         {% set preco_original = p['preco']|default(0, true)|float %}
         {% set preco_promocional = p['preco_promocional']|default(0, true)|float %}
 
-        {% if preco_promocional > 0 and preco_promocional < preco_original %}
-            {% set desconto = ((preco_original - preco_promocional) / preco_original * 100)|round|int %}
-            <span class="selo selo-promo">{{ desconto }}%</span>
+        {% if preco_promocional > 0 and preco_promocional < preco_original %} {% set desconto=((preco_original -
+            preco_promocional) / preco_original * 100)|round|int %} <span class="selo selo-promo">-{{ desconto
+            }}%</span>
 
-        {% elif p['mais_vendido']|default(0, true) %}
+            {% elif p['mais_vendido']|default(0, true) %}
             <span class="selo selo-vendido">Mais vendido</span>
-        {% endif %}
+            {% endif %}
 
-        {% if p['imagem'] %}
-            <img
-                src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
-                alt="{{ p['nome_produto'] }}"
-                class="imagem-produto"
-                loading="lazy"
-            >
-        {% else %}
+            {% if p['imagem'] %}
+            <img src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}" alt="{{ p['nome_produto'] }}"
+                class="imagem-produto" loading="lazy">
+            {% else %}
             <div class="imagem-placeholder">
-                🛍️
-                <span>Imagem indisponível</span>
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
+                    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+                </svg>
+                <span>Sem imagem</span>
             </div>
-        {% endif %}
+            {% endif %}
 
     </div>
 
@@ -41,92 +40,70 @@
 
         <h3>{{ p['nome_produto'] }}</h3>
 
-        <p class="card-descricao">
-            {% if p['descricao'] %}
-                {{ p['descricao'] }}
-            {% else %}
-                Produto disponível em nossa loja.
-            {% endif %}
-        </p>
+        {% if p['descricao'] %}
+        <p class="card-descricao">{{ p['descricao'] }}</p>
+        {% endif %}
 
         <div class="card-preco-linha">
 
             <div class="preco-bloco">
 
-                {% if preco_promocional > 0 and preco_promocional < preco_original %}
-                    <s class="preco-antigo">
-                        R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
+                {% if preco_promocional > 0 and preco_promocional < preco_original %} <s class="preco-antigo">
+                    R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
                     </s>
 
                     <strong class="preco">
                         R$ {{ "%.2f"|format(preco_promocional)|replace('.', ',') }}
                     </strong>
-                {% else %}
+                    {% else %}
                     <strong class="preco">
                         R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
                     </strong>
-                {% endif %}
+                    {% endif %}
 
             </div>
 
-            {% if p['estoque']|default(0, true)|int > 0 and p['estoque']|int <= 5 %}
-                <span class="etiqueta etiqueta-alerta">
-                    Restam {{ p['estoque'] }}
+            {% if p['estoque']|default(0, true)|int > 0 and p['estoque']|int <= 5 %} <span
+                class="etiqueta etiqueta-alerta">
+                Restam {{ p['estoque'] }}
                 </span>
 
-            {% elif p['estoque']|default(0, true)|int > 0 %}
+                {% elif p['estoque']|default(0, true)|int > 0 %}
                 <span class="etiqueta etiqueta-ok">
                     Disponível
                 </span>
 
-            {% else %}
+                {% else %}
                 <span class="etiqueta etiqueta-fim">
                     Esgotado
                 </span>
-            {% endif %}
+                {% endif %}
 
         </div>
 
         {% if p['estoque']|default(0, true)|int > 0 %}
 
-            <form
-                action="{{ url_for('adicionar_carrinho', id_produto=p['id_produto']) }}"
-                method="POST"
-                class="form-comprar"
-            >
-                <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                <label
-                    for="qtd-{{ p['id_produto'] }}"
-                    class="sr-only"
-                >
-                    Quantidade
-                </label>
+        <form action="{{ url_for('adicionar_carrinho', id_produto=p['id_produto']) }}" method="POST"
+            class="form-comprar">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="qtd-{{ p['id_produto'] }}" class="sr-only">
+                Quantidade
+            </label>
 
-                <input
-                    type="number"
-                    id="qtd-{{ p['id_produto'] }}"
-                    name="quantidade"
-                    value="1"
-                    min="1"
-                    max="{{ p['estoque'] }}"
-                    required
-                >
+            <input type="number" id="qtd-{{ p['id_produto'] }}" name="quantidade" value="1" min="1"
+                max="{{ p['estoque'] }}" required>
 
-                <button type="submit" class="btn btn-principal">
-                    Adicionar ao carrinho
-                </button>
+            <button type="submit" class="btn btn-principal">
+                Adicionar
+            </button>
 
-            </form>
+        </form>
 
         {% else %}
 
-            <button type="button" class="btn btn-desativado" disabled>
-                Indisponível
-            </button>
+        <button type="button" class="btn btn-desativado" disabled>
+            Indisponível
+        </button>
 
         {% endif %}
 

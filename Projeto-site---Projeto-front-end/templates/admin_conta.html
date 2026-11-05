@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Minha conta{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Minha conta</h1>
+    <p>Altere o e-mail e a senha que você usa para entrar no painel.
+       Em ambos os casos é preciso informar a senha atual.</p>
+</div>
+
+<div class="cadastro-container">
+    <div class="cadastro-card">
+        <h2>Alterar e-mail</h2>
+        <p>E-mail atual: <strong>{{ admin['email'] }}</strong></p>
+
+        <form method="POST" class="formulario-produto" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="acao" value="email">
+
+            <div class="campo">
+                <label for="novo_email">Novo e-mail</label>
+                <input type="email" id="novo_email" name="novo_email"
+                       required maxlength="254" placeholder="novo@email.com">
+            </div>
+
+            <div class="campo">
+                <label for="senha_atual_email">Senha atual</label>
+                <input type="password" id="senha_atual_email" name="senha_atual"
+                       required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="botao-cadastrar">Salvar e-mail</button>
+        </form>
+    </div>
+
+    <div class="cadastro-card">
+        <h2>Alterar senha</h2>
+
+        <form method="POST" class="formulario-produto" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="acao" value="senha">
+
+            <div class="campo">
+                <label for="senha_atual_senha">Senha atual</label>
+                <input type="password" id="senha_atual_senha" name="senha_atual"
+                       required autocomplete="current-password">
+            </div>
+
+            <div class="campo">
+                <label for="nova_senha">Nova senha</label>
+                <input type="password" id="nova_senha" name="nova_senha"
+                       required minlength="12" maxlength="128"
+                       autocomplete="new-password">
+                <small>Mínimo de 12 caracteres.</small>
+            </div>
+
+            <div class="campo">
+                <label for="confirmar_senha">Confirmar nova senha</label>
+                <input type="password" id="confirmar_senha" name="confirmar_senha"
+                       required minlength="12" maxlength="128"
+                       autocomplete="new-password">
+            </div>
+
+            <button type="submit" class="botao-cadastrar">Salvar senha</button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

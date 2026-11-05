@@ -1,36 +1,82 @@
 {% extends "base.html" %}
 
-{% block title %} Editar Cliente {% endblock %}
+{% block title %}Editar Cliente{% endblock %}
 
 {% block content %}
 
-<h2> Editar Cliente </h2>
+<h2>Editar Cliente</h2>
 
-<form method = "POST" >
+<form method="POST">
     <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-    <label for = "nome_cliente" > Nome: </label>
-    <input type = "text" id = "nome_cliente" name = "nome_cliente" value = "{{ cliente['nome_cliente'] }}" required>
+        type="hidden"
+        name="csrf_token"
+        value="{{ csrf_token() }}"
+    >
 
-    <label for = "telefone" > Telefone: </label>
-    <input type = "text" id = "telefone" name = "telefone" value = "{{ cliente['telefone'] }}" maxlength = "11" required >
+    <label for="nome_cliente">Nome:</label>
+    <input
+        type="text"
+        id="nome_cliente"
+        name="nome_cliente"
+        value="{{ cliente['nome_cliente'] }}"
+        required
+    >
 
-    <label for = "cpf"> CPF: </label>
-    <input type = "text" id = "cpf" name = "cpf" value = "{{ cliente['cpf'] }}" maxlength = "11" required >
+    <label for="telefone">Telefone:</label>
+    <input
+        type="text"
+        id="telefone"
+        name="telefone"
+        value="{{ cliente['telefone'] }}"
+        maxlength="11"
+        required
+    >
 
-    <label for = "cep"> CEP: </label>
-    <input type = "text" id = "cep" name = "cep" value = "{{ cliente['cep'] }}" maxlength = "8" required >
+    <label for="cpf">CPF:</label>
+    <input
+        type="text"
+        id="cpf"
+        name="cpf"
+        value="{{ cliente['cpf'] }}"
+        maxlength="11"
+        required
+    >
 
-    <label for = "endereco" > Endereço: </label>
-    <input type = "text" id = "endereco" name = "endereco" value = "{{ cliente['endereco'] }}" required>
+    <label for="cep">CEP:</label>
+    <input
+        type="text"
+        id="cep"
+        name="cep"
+        value="{{ cliente['cep'] }}"
+        maxlength="8"
+        required
+    >
 
-    <button type = "submit" > Salvar Alterações </button>
+    <label for="endereco">Endereço:</label>
+    <input
+        type="text"
+        id="endereco"
+        name="endereco"
+        value="{{ cliente['endereco'] }}"
+        required
+    >
 
-    <a href = "{{ url_for('clientes') }}" class = "botao botao-voltar" > Cancelar </a>
+    <label for="email">E-mail:</label>
+    <input
+        type="email"
+        id="email"
+        name="email"
+        value="{{ cliente['email'] or '' }}"
+    >
 
+    <button type="submit">Salvar Alterações</button>
+
+    <a
+        href="{{ url_for('clientes') }}"
+        class="botao botao-voltar"
+    >
+        Cancelar
+    </a>
 </form>
 
 {% endblock %}

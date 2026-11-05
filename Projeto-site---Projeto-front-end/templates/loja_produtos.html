@@ -6,18 +6,14 @@
 <div class="secao-topo">
     <div>
         <h1>{% if request.args.get('q') %}Resultados da busca{% else %}Produtos{% endif %}</h1>
-        <p class="sub">
-            {% if request.args.get('q') %}
-                Você buscou por “{{ request.args.get('q') }}”.
-            {% else %}
-                Escolha o que quiser e adicione ao carrinho.
-            {% endif %}
-        </p>
+        {% if request.args.get('q') %}
+            <p class="sub">Busca por “{{ request.args.get('q') }}”</p>
+        {% endif %}
     </div>
 </div>
 
 {% if combos %}
-    <h2 class="titulo-grupo">🎁 Combos</h2>
+    <h2 class="titulo-grupo">Combos</h2>
     <div class="grade grupo">
         {% for c in combos %}
             {% include "_loja_card_combo.html" %}
@@ -42,7 +38,7 @@
             {% endif %}
         </h3>
 
-        <p>Tente buscar por outro nome ou volte mais tarde.</p>
+        <p>Tente outro nome ou volte mais tarde.</p>
 
         {% if request.args.get('q') %}
             <a href="{{ url_for('produtos') }}" class="btn btn-contorno">Limpar busca</a>

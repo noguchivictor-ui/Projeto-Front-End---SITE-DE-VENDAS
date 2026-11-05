@@ -5,16 +5,74 @@
 {% block content %}
 
 <div class="titulo-pagina">
-    <h1>📋 Pedidos</h1>
-    <p>Acompanhe os pedidos feitos pelos clientes.</p>
+    <h1>Pedidos</h1>
+    <p>Use os filtros para encontrar pedidos antigos por período, status ou produto.</p>
 </div>
 
+<form method="GET" action="{{ url_for('pedido') }}" class="filtros-pedidos" id="form-filtros">
+
+    <div class="filtro">
+        <label for="periodo">Período</label>
+        <select name="periodo" id="periodo">
+            {% for valor, rotulo in [
+            ('todos', 'Todos'),
+            ('hoje', 'Hoje'),
+            ('7', 'Últimos 7 dias'),
+            ('30', 'Últimos 30 dias'),
+            ('90', 'Últimos 3 meses'),
+            ('365', 'Último ano'),
+            ('personalizado', 'Escolher datas…')
+            ] %}
+            <option value="{{ valor }}" {% if filtros.periodo==valor %}selected{% endif %}>{{ rotulo }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filtro filtro-data">
+        <label for="data_ini">De</label>
+        <input type="date" id="data_ini" name="data_ini" value="{{ filtros.data_ini }}">
+    </div>
+
+    <div class="filtro filtro-data">
+        <label for="data_fim">Até</label>
+        <input type="date" id="data_fim" name="data_fim" value="{{ filtros.data_fim }}">
+    </div>
+
+    <div class="filtro">
+        <label for="status">Status</label>
+        <select name="status" id="status">
+            <option value="">Todos</option>
+            {% for s in ['Pendente', 'Aguardando confirmação', 'Pago', 'Em andamento', 'Enviado', 'Entregue',
+            'Cancelado'] %}
+            <option value="{{ s }}" {% if filtros.status==s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filtro filtro-busca">
+        <label for="q">Buscar</label>
+        <input type="search" id="q" name="q" value="{{ filtros.q }}"
+            placeholder="Nº do pedido, cliente, CPF ou produto">
+    </div>
+
+    <div class="filtro filtro-botoes">
+        <button type="submit" class="btn">Filtrar</button>
+        {% if filtrado %}
+        <a href="{{ url_for('pedido') }}" class="btn btn-secundario">Limpar</a>
+        {% endif %}
+    </div>
+</form>
+
 {% if pedido %}
+
+<p class="contagem-pedidos">
+    {{ pedido|length }} pedido{{ 's' if pedido|length != 1 }} encontrado{{ 's' if pedido|length != 1 }}
+</p>
 
 <table>
     <thead>
         <tr>
-            <th> Pedido </th>
+            <th> Itens </th>
             <th> Cliente </th>
             <th> Data </th>
             <th> Status </th>
@@ -25,23 +83,84 @@
     <tbody>
         {% for p in pedido %}
         <tr>
-            <td> #{{ p['id_pedido'] }} </td>
-            <td> {{ p['cliente_id'] }} </td>
+            <td>
+                {% for item in itens_por_pedido[p['id_pedido']] %}
+                <div class="item-resumo">
+                    {% if item.tipo == 'Combo' %}
+                    <span class="tipo-item tipo-combo">Combo</span> {{ item.nome }}
+                    {% else %}
+                    {{ item.quantidade }}× {{ item.nome }}
+                    <span class="tipo-item">Produto</span>
+                    {% endif %}
+                </div>
+                {% else %}
+                —
+                {% endfor %}
+            </td>
+            <td>
+                {{ p['nome_cliente'] or '—' }}
+                {% if p['cpf_cliente'] %}<br><small>{{ p['cpf_cliente'] }}</small>{% endif %}
+            </td>
             <td> {{ p['data_pedido'] }} </td>
-            <td> {{ p['status'] }} </td>
+            <td> {{ p['status'] }}{% if p['status'] == 'Aguardando confirmação' %} <small>(cliente informou o
+                    pagamento)</small>{% endif %} </td>
             <td> R$ {{ "%.2f"|format(p['valor_total']) }} </td>
             <td>
-                <a href="{{ url_for('visualizar_pedido', id_pedido=p['id_pedido']) }}" class="btn btn-secondary"> Ver detalhes </a>
+                <a href="{{ url_for('visualizar_pedido', id_pedido=p['id_pedido']) }}" class="btn btn-secondary"> Ver
+                    detalhes </a>
+                {% if p['status'] in ('Pendente', 'Aguardando confirmação') %}
+                <form method="POST" class="form-inline"
+                    action="{{ url_for('confirmar_pagamento_pedido', id_pedido=p['id_pedido']) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary botao-confirmar-pix"
+                        data-pedido="{{ p['id_pedido'] }}">
+                        Confirmar pagamento
+                    </button>
+                </form>
+                {% endif %}
             </td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 
+{% elif filtrado %}
+
+<p> Nenhum pedido encontrado com esses filtros. </p>
+
 {% else %}
 
 <p> Ainda não há pedidos. </p>
 
 {% endif %}
+
+<script>
+    (function () {
+        var periodo = document.getElementById("periodo");
+        var datas = document.querySelectorAll(".filtro-data");
+
+        function atualizar() {
+            var personalizado = periodo.value === "personalizado";
+            datas.forEach(function (el) { el.style.display = personalizado ? "" : "none"; });
+        }
+
+        periodo.addEventListener("change", function () {
+            atualizar();
+            // Períodos prontos filtram na hora; "datas" espera o botão Filtrar.
+            if (periodo.value !== "personalizado") {
+                document.getElementById("form-filtros").submit();
+            }
+        });
+        atualizar();
+        document.querySelectorAll(".botao-confirmar-pix").forEach(function (botao) {
+            botao.addEventListener("click", function (evento) {
+                var numero = botao.getAttribute("data-pedido");
+                if (!window.confirm("Confirmar que o Pix do pedido #" + numero + " foi recebido?")) {
+                    evento.preventDefault();
+                }
+            });
+        });
+    })();
+</script>
 
 {% endblock %}

@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Cadastrar Produto{% endblock %}
@@ -6,7 +5,6 @@
 {% block content %}
 
 <div class="cadastro-container">
-
     <div class="cadastro-card">
 
         <div class="cadastro-cabecalho">
@@ -15,89 +13,64 @@
         </div>
 
         <form method="POST" class="formulario-produto" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
             <div class="campo">
                 <label for="nome_produto">Nome do produto</label>
-                <input
-                    type="text"
-                    id="nome_produto"
-                    name="nome_produto"
-                    placeholder="Digite o nome do produto"
-                    required
-                >
+                <input type="text" id="nome_produto" name="nome_produto" placeholder="Digite o nome do produto"
+                    value="{{ request.form.get('nome_produto', '') }}" required>
             </div>
 
             <div class="campo">
                 <label for="descricao">Descrição</label>
-                <textarea
-                    id="descricao"
-                    name="descricao"
-                    placeholder="Descreva o produto"
-                    rows="4"
-                ></textarea>
+                <textarea id="descricao" name="descricao" placeholder="Descreva o produto"
+                    rows="4">{{ request.form.get('descricao', '') }}</textarea>
             </div>
 
             <div class="campo">
                 <label for="preco">Preço (R$)</label>
-                <input
-                    type="number"
-                    id="preco"
-                    name="preco"
-                    placeholder="Ex.: 49.90"
-                    step="0.01"
-                    min="0"
-                    required
-                >
+                <input type="number" id="preco" name="preco" placeholder="Ex.: 49.90" step="0.01" min="0"
+                    value="{{ request.form.get('preco', '') }}" required>
             </div>
 
             <div class="campo">
                 <label for="estoque">Quantidade em estoque</label>
-                <input
-                    type="number"
-                    id="estoque"
-                    name="estoque"
-                    placeholder="Digite a quantidade disponível"
-                    min="0"
-                    required
-                >
+                <input type="number" id="estoque" name="estoque" placeholder="Digite a quantidade disponível" min="0"
+                    value="{{ request.form.get('estoque', '') }}" required>
             </div>
+
             <div class="campo-formulario">
-            <label for="imagem">Foto do produto</label>
+                <label for="categoria_id">Categoria</label>
 
-            <input
-                type="file"
-                id="imagem"
-                name="imagem"
-                accept=".jpg,.jpeg,.png,.webp"
-            >
+                <select id="categoria_id" name="categoria_id">
+                    <option value="">Sem categoria</option>
 
-            <small>Formatos aceitos: JPG, PNG e WEBP.</small>
-         </div>
+                    {% for categoria in categorias %}
+                    <option value="{{ categoria['id_categoria'] }}" {% if request.form.get('categoria_id', ''
+                        )==(categoria['id_categoria'] | string) %} selected {% endif %}>
+                        {{ categoria['nome_categoria'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="campo-formulario">
+                <label for="imagem">Foto do produto</label>
+                <input type="file" id="imagem" name="imagem" accept=".jpg,.jpeg,.png,.webp">
+                <small>Formatos aceitos: JPG, PNG e WEBP.</small>
+            </div>
 
             <div class="botoes-formulario">
-
                 <button type="submit" class="botao-cadastrar">
                     Cadastrar Produto
                 </button>
 
-                <a
-                    href="{{ url_for('admin_produtos') }}"
-                    class="botao-voltar"
-                >
+                <a href="{{ url_for('admin_produtos') }}" class="botao-voltar">
                     Voltar
                 </a>
-
             </div>
-            
         </form>
-
     </div>
-
 </div>
 
 {% endblock %}

@@ -6,16 +6,27 @@ from flask import (
     redirect,
     url_for,
     flash,
-    session
+    session,
 )
+from flask import Response, jsonify
 
 import banco
 import banco_loja
+import pix
+import frete as calculo_frete
+from urllib.parse import quote
+import qrsvg
+from markupsafe import Markup
 import os
 import uuid
 import sqlite3
-
-
+import math
+import json
+import hashlib
+import secrets
+import smtplib
+import ssl
+from email.message import EmailMessage
 
 from functools import wraps
 from werkzeug.security import (
@@ -24,9 +35,10 @@ from werkzeug.security import (
 )
 
 from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from datetime import timedelta
+from datetime import timedelta, date
 
 from werkzeug.utils import secure_filename
 
@@ -72,6 +84,52 @@ app.config.update(
 )
 
 csrf = CSRFProtect(app)
+
+@app.errorhandler(CSRFError)
+def tratar_erro_csrf(erro):
+    """
+    Acontece quando a página ficou aberta e a sessão mudou
+    (por exemplo, login em outra aba). Em vez de mostrar um erro
+    técnico, avisa e volta para uma página segura.
+    """
+    app.logger.warning("Erro CSRF: %s", erro.description)
+
+    flash(
+        "A página ficou desatualizada. Tente novamente.",
+        "erro"
+    )
+
+    if request.path.startswith("/admin") or administrador_logado():
+        return redirect(url_for("admin_produtos") if administrador_logado()
+                        else url_for("login_admin"))
+
+    return redirect(url_for("index"))
+
+
+def renovar_sessao(manter=("carrinho",)):
+    """
+    Limpa a sessão (segurança no login), mas mantém o carrinho e o
+    token CSRF. Sem manter o token CSRF, páginas abertas em outras
+    abas passam a dar "CSRF tokens do not match".
+    """
+    guardado = {
+        chave: session[chave]
+        for chave in (*manter, "csrf_token")
+        if chave in session
+    }
+
+    session.clear()
+    session.update(guardado)
+
+
+@app.errorhandler(429)
+def tratar_excesso_de_tentativas(erro):
+    return (
+        "Muitas tentativas em pouco tempo. "
+        "Aguarde alguns minutos e tente novamente.",
+        429
+    )
+
 
 limiter = Limiter(
     get_remote_address,
@@ -137,7 +195,10 @@ def disponibilizar_configuracoes_loja():
 
         loja = banco.CONFIG_PADRAO.copy()
 
-    return {"loja": loja}
+    return {
+        "loja": loja,
+        "somente_digitos": somente_digitos
+    }
 
 
 @app.context_processor
@@ -155,6 +216,20 @@ def injetar_carrinho():
         "preco_final": preco_final,
         "percentual_desconto": percentual_desconto
     }
+
+
+@app.context_processor
+def disponibilizar_categorias_loja():
+    """Disponibiliza as categorias no menu da loja em todos os templates."""
+    try:
+        categorias_loja = banco.listar_categorias()
+    except Exception:
+        app.logger.exception(
+            "Erro ao carregar categorias da loja."
+        )
+        categorias_loja = []
+
+    return {"categorias_loja": categorias_loja}
 
 
 # =========================================================
@@ -589,70 +664,78 @@ def admin_produtos():
 )
 @exigir_administrador
 def cadastrar_produtos():
+    categorias = banco.listar_categorias()
+
     if request.method == "POST":
-        nome_produto = request.form.get("nome_produto")
-        descricao = request.form.get("descricao")
-        preco = request.form.get("preco")
-        estoque = request.form.get("estoque")
+        nome_produto = request.form.get("nome_produto", "").strip()
+        descricao = request.form.get("descricao", "").strip()
+        preco_formulario = request.form.get("preco", "")
+        estoque_formulario = request.form.get("estoque", "")
 
-        valido, mensagem = validar_nomeProduto(
-            nome_produto
-        )
-
+        valido, mensagem = validar_nomeProduto(nome_produto)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
-                "cadastrar_produtos.html"
+                "cadastrar_produtos.html",
+                categorias=categorias
             )
 
-        valido, mensagem = validar_preco(preco)
-
+        valido, mensagem = validar_preco(preco_formulario)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
-                "cadastrar_produtos.html"
+                "cadastrar_produtos.html",
+                categorias=categorias
             )
 
-        valido, mensagem = validar_estoque(estoque)
-
+        valido, mensagem = validar_estoque(estoque_formulario)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
-                "cadastrar_produtos.html"
+                "cadastrar_produtos.html",
+                categorias=categorias
             )
 
-        preco = (
-            str(preco).replace(",", ".")
-        )
-
-        estoque = int(estoque)
+        # Campo vazio significa que o produto ficará sem categoria.
+        categoria_texto = request.form.get("categoria_id", "").strip()
 
         try:
-            preco = normalizar_preco(request.form.get("preco"))
-            nome_imagem = salvar_imagem(request.files.get("imagem"))
+            categoria_id = int(categoria_texto) if categoria_texto else None
+
+            if (
+                categoria_id is not None
+                and banco.buscar_categoria(categoria_id) is None
+            ):
+                raise ValueError("A categoria selecionada não existe.")
+
+            preco = normalizar_preco(preco_formulario)
+            estoque = int(estoque_formulario)
+            nome_imagem = salvar_imagem(
+                request.files.get("imagem")
+            )
+
         except ValueError as erro:
             flash(str(erro), "erro")
-            return render_template("cadastrar_produtos.html")
+            return render_template(
+                "cadastrar_produtos.html",
+                categorias=categorias
+            )
 
         banco.adicionar_produto(
             nome_produto,
             descricao,
             preco,
             estoque,
-            nome_imagem
+            nome_imagem,
+            categoria_id
         )
 
-        flash(
-            "Produto cadastrado com sucesso!",
-            "success"
-        )
-
-        return redirect(
-            url_for("admin_produtos")
-        )
+        flash("Produto cadastrado com sucesso!", "success")
+        return redirect(url_for("admin_produtos"))
 
     return render_template(
-        "cadastrar_produtos.html"
+        "cadastrar_produtos.html",
+        categorias=categorias
     )
 
 
@@ -662,6 +745,7 @@ def cadastrar_produtos():
 )
 @exigir_administrador
 def editar_produto(id_produtos):
+    categorias = banco.listar_categorias()
     produto = banco.buscar_produto(id_produtos)
 
     if produto is None:
@@ -669,54 +753,64 @@ def editar_produto(id_produtos):
         return redirect(url_for("admin_produtos"))
 
     if request.method == "POST":
-        nome_produto = request.form.get("nome_produto")
-        descricao = request.form.get("descricao")
-        preco = request.form.get("preco")
-        estoque = request.form.get("estoque")
+        nome_produto = request.form.get("nome_produto", "").strip()
+        descricao = request.form.get("descricao", "").strip()
+        preco_formulario = request.form.get("preco", "")
+        estoque_formulario = request.form.get("estoque", "")
 
-        valido, mensagem = validar_nomeProduto(
-            nome_produto
-        )
-
+        valido, mensagem = validar_nomeProduto(nome_produto)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
                 "editar_produto.html",
-                produto=produto
+                produto=produto,
+                categorias=categorias
             )
 
-        valido, mensagem = validar_preco(preco)
-
+        valido, mensagem = validar_preco(preco_formulario)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
                 "editar_produto.html",
-                produto=produto
+                produto=produto,
+                categorias=categorias
             )
 
-        valido, mensagem = validar_estoque(estoque)
-
+        valido, mensagem = validar_estoque(estoque_formulario)
         if not valido:
             flash(mensagem, "erro")
             return render_template(
                 "editar_produto.html",
-                produto=produto
+                produto=produto,
+                categorias=categorias
             )
 
-        preco = (
-            str(preco).replace(",", ".")
-        )
+        categoria_texto = request.form.get("categoria_id", "").strip()
 
-        estoque = int(estoque)
         try:
-            preco = normalizar_preco(request.form.get("preco"))
-            nova_imagem = salvar_imagem(request.files.get("imagem"))
+            categoria_id = int(categoria_texto) if categoria_texto else None
+
+            if (
+                categoria_id is not None
+                and banco.buscar_categoria(categoria_id) is None
+            ):
+                raise ValueError("A categoria selecionada não existe.")
+
+            preco = normalizar_preco(preco_formulario)
+            estoque = int(estoque_formulario)
+            nova_imagem = salvar_imagem(
+                request.files.get("imagem")
+            )
+
         except ValueError as erro:
             flash(str(erro), "erro")
             return render_template(
                 "editar_produto.html",
-                produto=produto
+                produto=produto,
+                categorias=categorias
             )
+
+        nome_imagem = produto["imagem"]
 
         if nova_imagem:
             nome_imagem = nova_imagem
@@ -727,25 +821,21 @@ def editar_produto(id_produtos):
             descricao,
             preco,
             estoque,
-            nome_imagem
+            nome_imagem,
+            categoria_id
         )
+
         if nova_imagem and produto["imagem"]:
             remover_imagem(produto["imagem"])
 
-        flash(
-            "Produto atualizado com sucesso!",
-            "success"
-        )
-
-        return redirect(
-            url_for("admin_produtos")
-        )
+        flash("Produto atualizado com sucesso!", "success")
+        return redirect(url_for("admin_produtos"))
 
     return render_template(
         "editar_produto.html",
-        produto=produto
+        produto=produto,
+        categorias=categorias
     )
-
 
 @app.route(
     "/produtos/alterar-status/<int:id_produto>",
@@ -890,6 +980,7 @@ def editar_cliente(id_cliente):
         cpf = request.form.get("cpf")
         cep = request.form.get("cep")
         endereco = request.form.get("endereco")
+        email = request.form.get("email", "").strip().lower()
 
         validacoes = [
             validar_nomeCliente(nome_cliente),
@@ -898,6 +989,9 @@ def editar_cliente(id_cliente):
             validar_cep(cep),
             validar_endereco(endereco)
         ]
+
+        if email:
+            validacoes.append(validar_email(email))
 
         for valido, mensagem in validacoes:
             if not valido:
@@ -913,8 +1007,10 @@ def editar_cliente(id_cliente):
             telefone,
             cpf,
             cep,
-            endereco
+            endereco,
+            email
         )
+        
 
         flash(
             "Cliente atualizado com sucesso!",
@@ -962,11 +1058,70 @@ def excluir_cliente(id_cliente):
 @app.route("/pedido")
 @exigir_administrador
 def pedido():
-    lista_pedidos = banco.listar_pedido()
+    periodo = request.args.get("periodo", "todos")
+    status = request.args.get("status", "").strip()
+    busca = request.args.get("q", "").strip()
+    data_ini = request.args.get("data_ini", "").strip()
+    data_fim = request.args.get("data_fim", "").strip()
+
+    hoje = date.today()
+    dias_do_periodo = {"7": 7, "30": 30, "90": 90, "365": 365}
+
+    inicio = None
+    fim = None
+
+    if periodo == "hoje":
+        inicio = fim = hoje.isoformat()
+
+    elif periodo in dias_do_periodo:
+        inicio = (
+            hoje - timedelta(days=dias_do_periodo[periodo])
+        ).isoformat()
+        fim = hoje.isoformat()
+
+    elif periodo == "personalizado":
+        # Só aceita datas válidas no formato aaaa-mm-dd.
+        for nome, valor in (("ini", data_ini), ("fim", data_fim)):
+            try:
+                if valor:
+                    date.fromisoformat(valor)
+            except ValueError:
+                if nome == "ini":
+                    data_ini = ""
+                else:
+                    data_fim = ""
+
+        inicio = data_ini or None
+        fim = data_fim or None
+
+    else:
+        periodo = "todos"
+
+    lista_pedidos = banco.listar_pedido(
+        data_inicio=inicio,
+        data_fim=fim,
+        status=status or None,
+        busca=busca or None
+    )
+
+    itens_por_pedido = banco.resumo_itens_pedidos(
+        p["id_pedido"] for p in lista_pedidos
+    )
 
     return render_template(
         "pedido.html",
-        pedido=lista_pedidos
+        pedido=lista_pedidos,
+        itens_por_pedido=itens_por_pedido,
+        filtros={
+            "periodo": periodo,
+            "status": status,
+            "q": busca,
+            "data_ini": data_ini,
+            "data_fim": data_fim,
+        },
+        filtrado=bool(
+            inicio or fim or status or busca
+        )
     )
 
 
@@ -1007,6 +1162,9 @@ def atualizar_status_pedido(id_pedido):
         return redirect(url_for("pedido"))
 
     status = request.form.get("status")
+    if status not in STATUS_PEDIDO:
+        flash("Status inválido.", "erro")
+        return redirect(url_for("visualizar_pedido", id_pedido=id_pedido))
 
     banco.atualizar_pedido_status(
         id_pedido,
@@ -1025,6 +1183,10 @@ def atualizar_status_pedido(id_pedido):
         )
     )
 
+STATUS_PEDIDO = (
+    "Pendente", "Aguardando confirmação", "Pago", "Em andamento",
+    "Enviado", "Entregue", "Cancelado",
+)
 
 @app.route(
     "/pedido/item/<int:id_pedido>/excluir",
@@ -1053,11 +1215,16 @@ def excluir_item_pedido(id_pedido):
 def carrinho():
     produtos_carrinho, valor_total, combos_carrinho = montar_carrinho()
 
+    resultado_frete = frete_para_cep(cep_do_cliente_logado())
+
     return render_template(
         "loja_carrinho.html",
         produtos_carrinho=produtos_carrinho,
         combos_carrinho=combos_carrinho,
-        valor_total=valor_total
+        valor_total=valor_total,
+        valor_frete=resultado_frete["valor"],
+        frete_info=resultado_frete,
+        total_com_frete=round(valor_total + resultado_frete["valor"], 2)
     )
 
 
@@ -1229,6 +1396,50 @@ def limpar_carrinho():
 # FINALIZAÇÃO E ACOMPANHAMENTO DO PEDIDO
 # =========================================================
 
+def obter_frete_fixo():
+    """Frete padrão (usado quando não há faixa para a distância)."""
+    return calculo_frete._frete_fixo(banco.obter_config())
+
+
+def frete_para_cep(cep):
+    """Calcula o frete do carrinho para um CEP (ou o padrão, sem CEP)."""
+    return calculo_frete.calcular_frete(banco.obter_config(), cep)
+
+
+def cep_do_cliente_logado():
+    """CEP salvo no cadastro do cliente logado (ou vazio)."""
+    id_cliente = session.get("cliente_id")
+    if not id_cliente:
+        return ""
+    conexao = conectar_banco()
+    try:
+        linha = conexao.execute(
+            "SELECT cep FROM clientes WHERE id_cliente = ?", (id_cliente,)
+        ).fetchone()
+    finally:
+        conexao.close()
+    return somente_digitos(linha["cep"]) if linha and linha["cep"] else ""
+
+
+@app.route("/frete/calcular")
+@limiter.limit("30 per minute")
+def frete_calcular():
+    cep = somente_digitos(request.args.get("cep"))
+    if len(cep) != 8:
+        return jsonify({"ok": False, "mensagem": "CEP incompleto."}), 400
+
+    _, valor_total, _ = montar_carrinho()
+    resultado = frete_para_cep(cep)
+
+    return jsonify({
+        "ok": True,
+        "frete": resultado["valor"],
+        "distancia_km": resultado["distancia_km"],
+        "motivo": resultado["motivo"],
+        "total": round(valor_total + resultado["valor"], 2),
+    })
+
+
 @app.route("/checkout")
 def checkout():
     produtos_carrinho, valor_total, combos_carrinho = montar_carrinho()
@@ -1237,11 +1448,16 @@ def checkout():
         flash("Seu carrinho está vazio.", "erro")
         return redirect(url_for("carrinho"))
 
+    resultado_frete = frete_para_cep(cep_do_cliente_logado())
+
     return render_template(
         "loja_checkout.html",
         produtos_carrinho=produtos_carrinho,
         combos_carrinho=combos_carrinho,
         valor_total=valor_total,
+        valor_frete=resultado_frete["valor"],
+        frete_info=resultado_frete,
+        total_com_frete=round(valor_total + resultado_frete["valor"], 2),
         dados=None
     )
 
@@ -1274,17 +1490,25 @@ def criar_pedido():
         ),
         "endereco": request.form.get(
             "endereco", ""
-        ).strip()
+        ).strip(),
+        "email": request.form.get(
+            "email", ""
+            ).strip().lower()
     }
 
     def voltar_ao_checkout(mensagem):
         flash(mensagem, "erro")
+
+        resultado = frete_para_cep(dados["cep"])
 
         return render_template(
             "loja_checkout.html",
             produtos_carrinho=produtos_carrinho,
             combos_carrinho=combos_carrinho,
             valor_total=valor_total,
+            valor_frete=resultado["valor"],
+            frete_info=resultado,
+            total_com_frete=round(valor_total + resultado["valor"], 2),
             dados=dados
         )
 
@@ -1293,12 +1517,16 @@ def criar_pedido():
         validar_telefone(dados["telefone"]),
         validar_cpf(dados["cpf"]),
         validar_cep(dados["cep"]),
-        validar_endereco(dados["endereco"])
+        validar_endereco(dados["endereco"]),
+        validar_email(dados["email"])
     ]
 
     for valido, mensagem in validacoes:
         if not valido:
             return voltar_ao_checkout(mensagem)
+
+    # O frete é sempre recalculado aqui, pelo CEP informado.
+    valor_frete = frete_para_cep(dados["cep"])["valor"]
 
     itens = [
         (
@@ -1315,7 +1543,8 @@ def criar_pedido():
             [
                 (c["combo"]["id_combo"], c["quantidade"])
                 for c in combos_carrinho
-            ]
+            ],
+            valor_frete=valor_frete
         )
 
     except ValueError as erro:
@@ -1331,18 +1560,113 @@ def criar_pedido():
     session["carrinho"] = []
     session.modified = True
 
-    flash(
-        "Pedido realizado com sucesso!",
-        "success"
-    )
+    flash("Pedido realizado! Falta só o pagamento via Pix.", "success")
 
     return redirect(
-        url_for(
-            "pedido_confirmado",
-            id_pedido=id_pedido,
-            cpf=dados["cpf"]
-        )
+        url_for("pagamento_pix", id_pedido=id_pedido, cpf=dados["cpf"])
     )
+
+
+@app.route("/pedido/<int:id_pedido>/pagamento")
+def pagamento_pix(id_pedido):
+    cpf = somente_digitos(request.args.get("cpf"))
+
+    pedido_encontrado = banco_loja.buscar_pedido_do_cliente(id_pedido, cpf)
+
+    if pedido_encontrado is None:
+        flash("Pedido não encontrado. Consulte pelo seu CPF.", "erro")
+        return redirect(url_for("meus_pedidos"))
+
+    if pedido_encontrado["status"] not in (
+        "Pendente", banco_loja.STATUS_AGUARDANDO
+    ):
+        return redirect(
+            url_for("pedido_confirmado", id_pedido=id_pedido, cpf=cpf)
+        )
+
+    config = banco.obter_config()
+    codigo_pix = None
+    qr_svg = None
+
+    if config.get("pix_chave"):
+        codigo_pix = pix.gerar_payload_pix(
+            config["pix_chave"],
+            config.get("pix_nome") or config.get("nome_loja"),
+            config.get("pix_cidade"),
+            pedido_encontrado["valor_total"],
+            f"PED{id_pedido}"
+        )
+        qr_svg = Markup(
+            qrsvg.gerar_svg(codigo_pix, rotulo="QR Code Pix do pedido")
+        )
+
+    link_whatsapp = None
+    numero = somente_digitos(config.get("pix_whatsapp"))
+
+    if numero:
+        mensagem = (
+            f"Olá! Acabei de pagar via Pix o pedido #{id_pedido} "
+            f"no valor de R$ {pedido_encontrado['valor_total']:.2f}. "
+            "Segue o comprovante."
+        )
+        link_whatsapp = f"https://wa.me/{numero}?text={quote(mensagem)}"
+
+    return render_template(
+        "loja_pagamento_pix.html",
+        pedido=pedido_encontrado,
+        codigo_pix=codigo_pix,
+        qr_svg=qr_svg,
+        link_whatsapp=link_whatsapp,
+        aguardando=(
+            pedido_encontrado["status"] == banco_loja.STATUS_AGUARDANDO
+        ),
+        cpf=cpf
+    )
+
+
+@app.route("/pedido/<int:id_pedido>/pagamento/informar", methods=["POST"])
+@limiter.limit("10 per minute")
+def informar_pagamento_pix(id_pedido):
+    cpf = somente_digitos(request.form.get("cpf"))
+
+    pedido_encontrado = banco_loja.buscar_pedido_do_cliente(id_pedido, cpf)
+
+    if pedido_encontrado is None:
+        flash("Pedido não encontrado.", "erro")
+        return redirect(url_for("meus_pedidos"))
+
+    if banco_loja.informar_pagamento(id_pedido):
+        flash(
+            "Pagamento informado! Assim que a loja confirmar o "
+            "recebimento, seu pedido muda para Pago.",
+            "success"
+        )
+
+    return redirect(url_for("pagamento_pix", id_pedido=id_pedido, cpf=cpf))
+
+
+@app.route("/pedido/<int:id_pedido>/pagamento/status")
+@limiter.limit("60 per minute")
+def status_pagamento_pix(id_pedido):
+    cpf = somente_digitos(request.args.get("cpf"))
+
+    pedido_encontrado = banco_loja.buscar_pedido_do_cliente(id_pedido, cpf)
+
+    if pedido_encontrado is None:
+        return jsonify({"ok": False}), 404
+
+    return jsonify({"ok": True, "status": pedido_encontrado["status"]})
+
+
+@app.route("/admin/pedido/<int:id_pedido>/confirmar-pagamento", methods=["POST"])
+@exigir_administrador
+def confirmar_pagamento_pedido(id_pedido):
+    if banco_loja.confirmar_pagamento_admin(id_pedido):
+        flash(f"Pagamento do pedido #{id_pedido} confirmado.", "success")
+    else:
+        flash("Este pedido não está aguardando pagamento.", "erro")
+
+    return redirect(request.referrer or url_for("pedido"))
 
 
 @app.route(
@@ -1379,22 +1703,34 @@ def pedido_confirmado(id_pedido):
 
 
 @app.route("/meus-pedidos")
+@exigir_cliente
 def meus_pedidos():
-    cpf = somente_digitos(
-        request.args.get("cpf")
-    )
+    cliente_id = session.get("cliente_id")
 
-    pedidos = (
-        banco_loja.listar_pedidos_por_cpf(cpf)
-        if cpf
-        else []
-    )
+    conexao = conectar_banco()
+
+    try:
+        cliente = conexao.execute("""
+            SELECT cpf
+            FROM clientes
+            WHERE id_cliente = ?
+        """, (cliente_id,)).fetchone()
+    finally:
+        conexao.close()
+
+    if cliente is None:
+        session.pop("cliente_id", None)
+        flash("Não foi possível localizar sua conta. Entre novamente.", "erro")
+        return redirect(url_for("login_cliente"))
+
+    cpf = cliente["cpf"]
+    pedidos = banco_loja.listar_pedidos_por_cpf(cpf)
 
     return render_template(
-        "loja_meus_pedidos.html",
-        pedidos=pedidos
-    )
-
+    "loja_meus_pedidos.html",
+    pedidos=pedidos,
+    cpf=cpf
+    ) 
 
 # =========================================================
 # IMAGENS
@@ -1476,6 +1812,20 @@ def produtos():
         for produto in lista_produtos
         if produto["ativo"] == 1
     ]
+
+    # Quando uma categoria é escolhida no menu da loja,
+    # exibe apenas os produtos associados a ela.
+    categoria_id = request.args.get("categoria_id", type=int)
+
+    if categoria_id is not None:
+        lista_produtos = [
+            produto
+            for produto in lista_produtos
+            if produto["categoria_id"] == categoria_id
+        ]
+
+        # Combos não têm categoria associada.
+        combos = []
 
     busca = request.args.get(
         "q", ""
@@ -2205,6 +2555,21 @@ def admin_personalizar():
             flash("Selecione uma proporção válida para a imagem.", "erro")
             return render_template("admin_personalizar.html", config=config)
 
+        cor_tema = request.form.get("cor_tema", banco.CONFIG_PADRAO["cor_tema"]).strip()
+        if not banco.cor_hex_valida(cor_tema):
+            flash("Selecione uma cor válida para a loja.", "erro")
+            return render_template("admin_personalizar.html", config=config)
+
+        cor_fundo = request.form.get("cor_fundo", banco.CONFIG_PADRAO["cor_fundo"]).strip()
+        if not banco.cor_hex_valida(cor_fundo):
+            flash("Selecione uma cor de fundo válida para a loja.", "erro")
+            return render_template("admin_personalizar.html", config=config)
+
+        fonte_h1 = request.form.get("fonte_h1", "familjen").strip()
+        if fonte_h1 not in banco.FONTES_H1:
+            flash("Selecione uma fonte válida para os títulos.", "erro")
+            return render_template("admin_personalizar.html", config=config)
+
         try:
             tamanho = int(request.form.get("banner_tamanho", ""))
         except ValueError:
@@ -2223,7 +2588,10 @@ def admin_personalizar():
             "banner_proporcao": proporcao,
             "banner_tamanho": tamanho,
             "banner_titulo": request.form.get("banner_titulo", "").strip(),
-            "banner_texto": request.form.get("banner_texto", "").strip()
+            "banner_texto": request.form.get("banner_texto", "").strip(),
+            "cor_tema": cor_tema,
+            "cor_fundo": cor_fundo,
+            "fonte_h1": fonte_h1,
         }
 
         imagens_antigas = []
@@ -2273,7 +2641,7 @@ def admin_personalizar():
             )
 
             # Remove imagens novas se não foi possível salvar.
-            for campo in ("banner_imagem"):
+            for campo in ("banner_imagem",):
                 imagem = novos.get(campo, "")
 
                 if (
@@ -2310,15 +2678,145 @@ def admin_personalizar():
         config=config
     )
 
+def cor_hex_segura(valor, padrao):
+    valor = str(valor or "").strip()
 
+    if (
+        len(valor) == 7
+        and valor.startswith("#")
+        and all(c in "0123456789abcdefABCDEF" for c in valor[1:])
+    ):
+        return valor
+
+    return padrao
+
+
+@app.route("/loja-tema.css")
+def loja_tema_css():
+    config = banco.obter_config()
+
+    cor_tema = cor_hex_segura(
+        config.get("cor_tema"),
+        "#2738F5"
+    )
+    cor_fundo = cor_hex_segura(
+        config.get("cor_fundo"),
+        "#F4F5F8"
+    )
+
+    css = f"""
+    :root {{
+        --cor-loja: {cor_tema};
+        --cor-loja-escuro: {cor_tema};
+        --cor-fundo: {cor_fundo};
+    }}
+    """
+
+    resposta = Response(css, mimetype="text/css")
+    resposta.headers["Cache-Control"] = "no-cache"
+    return resposta
 
 # =========================================================
 # LOGIN DO CLIENTE
 # =========================================================
 
+@app.route("/admin/frete", methods=["GET", "POST"])
+@exigir_administrador
+def admin_frete():
+    config = banco.obter_config()
+    faixas_atuais = calculo_frete.ler_faixas(config.get("frete_faixas"))
+
+    def mostrar(faixas=None, **extra):
+        return render_template(
+            "admin_frete.html",
+            config={**config, **extra},
+            faixas=faixas if faixas is not None else faixas_atuais,
+        )
+
+    if request.method == "POST":
+        def numero(texto):
+            try:
+                valor = float(str(texto).strip().replace(",", "."))
+            except (TypeError, ValueError):
+                return None
+            return valor if math.isfinite(valor) and valor >= 0 else None
+
+        frete_padrao = numero(request.form.get("frete_fixo"))
+        cep_origem = somente_digitos(request.form.get("frete_endereco_origem"))
+
+        faixas = []
+        for de, ate, valor in zip(
+            request.form.getlist("faixa_de"),
+            request.form.getlist("faixa_ate"),
+            request.form.getlist("faixa_valor"),
+        ):
+            if not (de.strip() or ate.strip() or valor.strip()):
+                continue                      # linha vazia
+            de_n, ate_n, valor_n = numero(de), numero(ate), numero(valor)
+            if None in (de_n, ate_n, valor_n) or de_n >= ate_n:
+                flash("Confira as faixas: use números, e o km inicial "
+                      "deve ser menor que o km final.", "erro")
+                return mostrar(faixas, frete_fixo=request.form.get("frete_fixo", ""),
+                               frete_endereco_origem=cep_origem)
+            faixas.append({"de": de_n, "ate": ate_n, "valor": round(valor_n, 2)})
+
+        faixas.sort(key=lambda f: f["de"])
+        for anterior, atual in zip(faixas, faixas[1:]):
+            if atual["de"] < anterior["ate"]:
+                flash("As faixas de distância não podem se sobrepor.", "erro")
+                return mostrar(faixas, frete_fixo=request.form.get("frete_fixo", ""),
+                               frete_endereco_origem=cep_origem)
+
+        if frete_padrao is None:
+            flash("Digite um valor de frete padrão válido.", "erro")
+            return mostrar(faixas, frete_endereco_origem=cep_origem)
+
+        if len(faixas) > 20:
+            flash("Use no máximo 20 faixas.", "erro")
+            return mostrar(faixas, frete_fixo=f"{frete_padrao:.2f}",
+                           frete_endereco_origem=cep_origem)
+
+        novos = {
+            "frete_fixo": f"{frete_padrao:.2f}",
+            "frete_endereco_origem": cep_origem,
+            "frete_faixas": json.dumps(faixas),
+        }
+
+        if faixas:
+            if len(cep_origem) != 8:
+                flash("Informe o CEP da loja (8 números) para calcular "
+                      "o frete por distância.", "erro")
+                return mostrar(faixas, frete_fixo=f"{frete_padrao:.2f}",
+                               frete_endereco_origem=cep_origem)
+
+            coord = calculo_frete.coordenadas_do_cep(cep_origem)
+            if coord is None:
+                flash("Não consegui localizar o CEP da loja agora. "
+                      "Confira o CEP ou tente de novo em instantes.", "erro")
+                return mostrar(faixas, frete_fixo=f"{frete_padrao:.2f}",
+                               frete_endereco_origem=cep_origem)
+
+            novos["frete_origem_lat"] = f"{coord[0]:.6f}"
+            novos["frete_origem_lon"] = f"{coord[1]:.6f}"
+
+        try:
+            banco.salvar_config(novos)
+        except ValueError as erro:
+            flash(str(erro), "erro")
+            return mostrar(faixas)
+
+        flash("Frete atualizado com sucesso!", "success")
+        return redirect(url_for("admin_frete"))
+
+    return mostrar()
+
+
 @app.route("/cliente/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login_cliente():
+    if administrador_logado():
+        return redirect(url_for("admin_produtos"))
+
     if cliente_logado():
         return redirect(url_for("index"))
 
@@ -2331,6 +2829,22 @@ def login_cliente():
             return render_template("login_cliente.html")
 
         try:
+            # Se o e-mail e a senha forem de um administrador,
+            # entra direto no painel. Clientes seguem o fluxo normal.
+            administrador = banco.buscar_administrador_por_email(email)
+
+            if (
+                administrador is not None
+                and check_password_hash(administrador["senha_hash"], senha)
+            ):
+                renovar_sessao()
+                session["admin_id"] = administrador["id_admin"]
+                session["admin_nome"] = administrador["nome"]
+                session.permanent = True
+
+                flash("Login administrativo realizado com sucesso!", "success")
+                return redirect(url_for("admin_produtos"))
+
             # As funções de conta estão em banco_loja.py
             conta = banco_loja.buscar_cliente_por_email(email)
 
@@ -2344,10 +2858,7 @@ def login_cliente():
                 return render_template("login_cliente.html")
 
             # Preserva o carrinho antes de renovar a sessão.
-            carrinho = session.get("carrinho", [])
-
-            session.clear()
-            session["carrinho"] = carrinho
+            renovar_sessao()
             session["cliente_id"] = conta["id_cliente"]
             session["cliente_nome"] = conta["nome_cliente"]
             session.permanent = True
@@ -2366,6 +2877,7 @@ def login_cliente():
 
 
 @app.route("/cliente/logout", methods=["POST"])
+@csrf.exempt
 def logout_cliente():
     if not cliente_logado():
         return redirect(url_for("login_cliente"))
@@ -2464,6 +2976,46 @@ def cadastro_cliente():
 # =========================================================
 # LOGIN DO ADMINISTRADOR
 # =========================================================
+@app.route("/admin/pix", methods=["GET", "POST"])
+@exigir_administrador
+def admin_pix():
+    config = banco.obter_config()
+
+    if request.method == "POST":
+        chave = request.form.get("pix_chave", "").strip()
+        nome = request.form.get("pix_nome", "").strip()
+        cidade = request.form.get("pix_cidade", "").strip()
+        whatsapp = somente_digitos(request.form.get("pix_whatsapp"))
+
+        if not 10 <= len(whatsapp) <= 13:
+            flash("Informe o WhatsApp com DDD (ex.: 11987654321).", "erro")
+        elif not chave or len(chave) > 77:
+            flash("Informe uma chave Pix válida.", "erro")
+        elif not chave or len(chave) > 77:
+            flash("Informe uma chave Pix válida.", "erro")
+        elif len(nome) < 2:
+            flash("Informe o nome do recebedor.", "erro")
+        elif len(cidade) < 2:
+            flash("Informe a cidade do recebedor.", "erro")
+        else:
+            banco.salvar_config({
+                "pix_chave": chave,
+                "pix_nome": nome,
+                "pix_cidade": cidade,
+                "pix_whatsapp": (
+                    whatsapp if whatsapp.startswith("55")
+                    else "55" + whatsapp
+                ),
+            })
+            flash("Dados do Pix salvos com sucesso!", "success")
+            return redirect(url_for("admin_pix"))
+
+        config = {**config, "pix_chave": chave,
+                  "pix_nome": nome, "pix_cidade": cidade,
+                  "pix_whatsapp": whatsapp}
+
+    return render_template("admin_pix.html", config=config)
+
 
 @app.route("/admin/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
@@ -2510,7 +3062,7 @@ def login_admin():
                 return render_template("login_admin.html")
 
             # Cria uma nova sessão após autenticação válida.
-            session.clear()
+            renovar_sessao()
             session["admin_id"] = administrador["id_admin"]
             session["admin_nome"] = administrador["nome"]
             session.permanent = True
@@ -2534,13 +3086,113 @@ def login_admin():
 
     return render_template("login_admin.html")
 
+@app.route("/admin/categorias", methods=["GET", "POST"])
+@exigir_administrador
+def admin_categorias():
+    if request.method == "POST":
+        nome_categoria = request.form.get(
+            "nome_categoria",
+            ""
+        ).strip()
+
+        try:
+            banco.adicionar_categoria(nome_categoria)
+            flash("Categoria cadastrada com sucesso!", "success")
+            return redirect(url_for("admin_categorias"))
+
+        except ValueError as erro:
+            flash(str(erro), "erro")
+
+        except sqlite3.IntegrityError:
+            flash("Essa categoria já está cadastrada.", "erro")
+
+    return render_template(
+        "categorias.html",
+        categorias=banco.listar_categorias()
+    )
+
+@app.route("/admin/conta", methods=["GET", "POST"])
+@exigir_administrador
+@limiter.limit("10 per minute", methods=["POST"])
+def admin_conta():
+    id_admin = session.get("admin_id")
+    administrador = banco.buscar_administrador_por_id(id_admin)
+
+    if administrador is None:
+        renovar_sessao(manter=())
+        flash("Conta de administrador não encontrada.", "erro")
+        return redirect(url_for("login_admin"))
+
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        senha_atual = request.form.get("senha_atual", "")
+
+        # As duas alterações exigem a senha atual.
+        if not check_password_hash(administrador["senha_hash"], senha_atual):
+            flash("A senha atual está incorreta.", "erro")
+            return render_template("admin_conta.html", admin=administrador)
+
+        if acao == "email":
+            novo_email = request.form.get("novo_email", "").strip().lower()
+            valido, mensagem = validar_email(novo_email)
+
+            if not valido:
+                flash(mensagem, "erro")
+                return render_template("admin_conta.html", admin=administrador)
+
+            # Evita o mesmo e-mail numa conta de cliente (o login confere
+            # primeiro se é administrador).
+            if banco_loja.buscar_cliente_por_email(novo_email):
+                flash("Este e-mail já está em uso.", "erro")
+                return render_template("admin_conta.html", admin=administrador)
+
+            try:
+                banco.atualizar_email_administrador(id_admin, novo_email)
+            except ValueError as erro:
+                flash(str(erro), "erro")
+                return render_template("admin_conta.html", admin=administrador)
+
+            flash("E-mail alterado! Use o novo e-mail para entrar.", "success")
+            return redirect(url_for("admin_conta"))
+
+        if acao == "senha":
+            nova_senha = request.form.get("nova_senha", "")
+            confirmar = request.form.get("confirmar_senha", "")
+            valido, mensagem = validar_senha(nova_senha)
+
+            if not valido:
+                flash(mensagem, "erro")
+                return render_template("admin_conta.html", admin=administrador)
+
+            if nova_senha != confirmar:
+                flash("As senhas não coincidem.", "erro")
+                return render_template("admin_conta.html", admin=administrador)
+
+            banco.atualizar_senha_administrador(
+                id_admin, generate_password_hash(nova_senha)
+            )
+
+            # Renova a sessão (segurança) e mantém o admin logado.
+            renovar_sessao()
+            session["admin_id"] = administrador["id_admin"]
+            session["admin_nome"] = administrador["nome"]
+            session.permanent = True
+
+            flash("Senha alterada com sucesso!", "success")
+            return redirect(url_for("admin_conta"))
+
+        flash("Ação inválida.", "erro")
+
+    return render_template("admin_conta.html", admin=administrador)
 
 @app.route("/admin/logout", methods=["POST"])
+@csrf.exempt
 def logout_admin():
+    # Sair nunca deve falhar por token desatualizado.
     if not administrador_logado():
         return redirect(url_for("login_admin"))
 
-    session.clear()
+    renovar_sessao(manter=())
 
     flash("Sessão administrativa encerrada.", "success")
     return redirect(url_for("login_admin"))
@@ -2584,13 +3236,260 @@ def inicializar_administrador():
         app.logger.info(
             "Administrador inicial criado com sucesso."
         )
+
+#-------ESQUECER SENHA-------#
+def enviar_email_recuperacao(destinatario, link):
+    host = os.environ.get("SMTP_HOST")
+    porta = int(os.environ.get("SMTP_PORT", "587"))
+    usuario = os.environ.get("SMTP_USER")
+    # Senhas de app do Gmail aparecem com espaços (xxxx xxxx xxxx xxxx).
+    senha_smtp = (os.environ.get("SMTP_PASSWORD") or "").replace(" ", "")
+    remetente = os.environ.get("SMTP_FROM", usuario)
+
+    if not all([host, usuario, senha_smtp, remetente]):
+        raise RuntimeError(
+            "Configure SMTP_HOST, SMTP_USER, SMTP_PASSWORD e SMTP_FROM."
+        )
+
+    mensagem = EmailMessage()
+    mensagem["Subject"] = "Redefinição de senha"
+    mensagem["From"] = remetente
+    mensagem["To"] = destinatario
+    mensagem.set_content(
+        "Recebemos uma solicitação para redefinir a senha da sua conta.\n\n"
+        f"Acesse este link para criar uma nova senha:\n{link}\n\n"
+        "O link expira em 30 minutos e só pode ser usado uma vez.\n"
+        "Se não foi você, ignore este e-mail."
+    )
+
+    contexto = ssl.create_default_context()
+
+    if porta == 465:
+        with smtplib.SMTP_SSL(host, porta, timeout=20, context=contexto) as servidor:
+            servidor.login(usuario, senha_smtp)
+            servidor.send_message(mensagem)
+        return
+
+    with smtplib.SMTP(host, porta, timeout=20) as servidor:
+        servidor.ehlo()
+        servidor.starttls(context=contexto)
+        servidor.ehlo()
+        servidor.login(usuario, senha_smtp)
+        servidor.send_message(mensagem)
+
+
+def explicar_erro_email(erro):
+    """Traduz o erro do envio de e-mail para uma dica clara no terminal."""
+    if isinstance(erro, smtplib.SMTPAuthenticationError):
+        return ("O servidor recusou o login. No Gmail é preciso ativar a "
+                "verificação em duas etapas e criar uma 'Senha de app' "
+                "(16 letras) para colocar em SMTP_PASSWORD no .env.")
+    if isinstance(erro, RuntimeError):
+        return str(erro)
+    if isinstance(erro, (TimeoutError, OSError)):
+        return ("Não foi possível conectar ao servidor de e-mail. "
+                "Confira a internet, SMTP_HOST e SMTP_PORT.")
+    return f"{type(erro).__name__}: {erro}"
+
+
+@app.route(
+    "/cliente/esqueci-senha",
+    methods=["GET", "POST"]
+)
+@limiter.limit("5 per hour", methods=["POST"])
+def esqueci_senha_cliente():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+
+        try:
+            # Procura primeiro uma conta de cliente; se não houver,
+            # procura um administrador com esse e-mail.
+            tipo = None
+            id_conta = None
+
+            conta = banco_loja.buscar_cliente_por_email(email)
+
+            if conta:
+                tipo, id_conta = "cliente", conta["id_conta"]
+            else:
+                administrador = banco.buscar_administrador_por_email(email)
+                if administrador:
+                    tipo, id_conta = "admin", administrador["id_admin"]
+
+            # A resposta é igual exista ou não uma conta,
+            # para não revelar quais e-mails estão cadastrados.
+            if tipo:
+                token = secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(
+                    token.encode("utf-8")
+                ).hexdigest()
+
+                banco.registrar_token_redefinicao(
+                    tipo,
+                    id_conta,
+                    token_hash,
+                    validade_minutos=30
+                )
+
+                link = url_for(
+                    "redefinir_senha_cliente",
+                    token=token,
+                    _external=True
+                )
+
+                try:
+                    enviar_email_recuperacao(email, link)
+
+                except Exception as erro_email:
+                    app.logger.error(
+                        "Falha ao enviar e-mail de recuperação: %s",
+                        explicar_erro_email(erro_email)
+                    )
+
+                    if os.environ.get("FLASK_ENVIRONMENT") == "production":
+                        raise
+
+                    # Só em desenvolvimento: mostra o link no terminal
+                    # para você poder testar sem e-mail configurado.
+                    print(
+                        "\n=== LINK DE REDEFINIÇÃO (somente desenvolvimento) ===\n"
+                        f"{link}\n"
+                        "======================================================\n"
+                    )
+
+            flash(
+                "Se esse e-mail estiver cadastrado, "
+                "você receberá um link para redefinir a senha.",
+                "success"
+            )
+            return redirect(url_for("login_cliente"))
+
+        except Exception:
+            app.logger.exception(
+                "Erro ao solicitar redefinição de senha."
+            )
+            flash(
+                "Não foi possível enviar o e-mail agora. "
+                "Confira a configuração de e-mail e tente novamente.",
+                "erro"
+            )
+
+    return render_template("esqueci_senha_cliente.html")
+
+
+@app.route(
+    "/cliente/redefinir-senha/<token>",
+    methods=["GET", "POST"]
+)
+@limiter.limit("5 per minute", methods=["POST"])
+def redefinir_senha_cliente(token):
+    if request.method == "POST":
+        nova_senha = request.form.get("nova_senha", "")
+        confirmar_senha = request.form.get("confirmar_senha", "")
+
+        valido, mensagem = validar_senha(nova_senha)
+
+        if not valido:
+            flash(mensagem, "erro")
+            return render_template(
+                "redefinir_senha_cliente.html",
+                token=token
+            )
+
+        if nova_senha != confirmar_senha:
+            flash("As senhas não coincidem.", "erro")
+            return render_template(
+                "redefinir_senha_cliente.html",
+                token=token
+            )
+
+        token_hash = hashlib.sha256(
+            token.encode("utf-8")
+        ).hexdigest()
+
+        atualizado = banco.redefinir_senha_com_token(
+            token_hash,
+            generate_password_hash(nova_senha)
+        )
+
+        if not atualizado:
+            flash(
+                "Este link é inválido, expirou ou já foi usado. "
+                "Solicite outro link.",
+                "erro"
+            )
+            return redirect(url_for("esqueci_senha_cliente"))
+
+        flash("Sua senha foi redefinida. Entre com a nova senha.", "success")
+        return redirect(url_for("login_cliente"))
+
+    return render_template(
+        "redefinir_senha_cliente.html",
+        token=token
+    )
+
+@app.route(
+    "/cliente/alterar-senha",
+    methods=["GET", "POST"]
+)
+@exigir_cliente
+@limiter.limit("5 per minute", methods=["POST"])
+def alterar_senha_cliente():
+    if request.method == "GET":
+        return render_template("alterar_senha_cliente.html")
+
+    cliente_id = session.get("cliente_id")
+    senha_atual = request.form.get("senha_atual", "")
+    nova_senha = request.form.get("nova_senha", "")
+    confirmar_senha = request.form.get("confirmar_senha", "")
+
+    conta = banco_loja.buscar_conta_cliente_por_id(cliente_id)
+
+    if conta is None:
+        flash("Conta não encontrada.", "erro")
+        return redirect(url_for("login_cliente"))
+
+    if not check_password_hash(conta["senha_hash"], senha_atual):
+        flash("A senha atual está incorreta.", "erro")
+        return render_template("alterar_senha_cliente.html")
+
+    valido, mensagem = validar_senha(nova_senha)
+    if not valido:
+        flash(mensagem, "erro")
+        return render_template("alterar_senha_cliente.html")
+
+    if nova_senha != confirmar_senha:
+        flash("As novas senhas não coincidem.", "erro")
+        return render_template("alterar_senha_cliente.html")
+
+    try:
+        atualizado = banco_loja.atualizar_senha_cliente(
+            cliente_id,
+            generate_password_hash(nova_senha)
+        )
+
+        if not atualizado:
+            flash("Não foi possível atualizar a senha.", "erro")
+            return render_template("alterar_senha_cliente.html")
+
+        flash("Senha alterada com sucesso.", "success")
+        return redirect(url_for("index"))
+
+    except Exception:
+        app.logger.exception("Erro ao alterar a senha do cliente.")
+        flash("Não foi possível alterar a senha agora.", "erro")
+        return render_template("alterar_senha_cliente.html")
+
+
 # =========================================================
 # INICIALIZAÇÃO
 # =========================================================
-
 if __name__ == "__main__":
     banco.criar_banco()
-    banco_loja.criar_tabela_contas_clientes()
+    banco_loja.criar_banco()
+    banco_loja.garantir_colunas_pagamento()
+    banco_loja.garantir_colunas_item_combo()
     garantir_colunas_promocoes()
     inicializar_administrador()
+
     app.run(debug=False)

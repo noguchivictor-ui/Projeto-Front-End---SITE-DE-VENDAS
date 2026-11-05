@@ -29,24 +29,49 @@
 
         <div class="campo">
             <label>Produtos do combo</label>
-            <div class="combo-escolha">
+
+            {% set lista_produtos = [] %}
+            {% for p in produtos %}
+                {% set _ = lista_produtos.append({
+                    'id': p['id_produto'],
+                    'nome': p['nome_produto'],
+                    'preco': p['preco'],
+                    'estoque': p['estoque']
+                }) %}
+            {% endfor %}
+
+            {% set linhas_iniciais = [] %}
+            {% if combo and combo.quantidades %}
                 {% for p in produtos %}
-                <div class="combo-linha">
-                    <span>{{ p['nome_produto'] }} <small>(R$ {{ "%.2f"|format(p['preco']) }} · estoque {{ p['estoque'] }})</small></span>
-                    <input type="number" min="0" name="qtd_{{ p['id_produto'] }}"
-                           value="{{ combo.quantidades.get(p['id_produto'], 0) if combo and combo.quantidades else 0 }}">
-                </div>
-                {% else %}
-                    <p>Cadastre produtos antes de criar um combo.</p>
+                    {% if combo.quantidades.get(p['id_produto'], 0) > 0 %}
+                        {% set _ = linhas_iniciais.append({
+                            'id': p['id_produto'],
+                            'qtd': combo.quantidades.get(p['id_produto'])
+                        }) %}
+                    {% endif %}
                 {% endfor %}
-            </div>
+            {% endif %}
+
+            {% if produtos %}
+                <div id="combo-linhas" class="combo-escolha"></div>
+
+                <button type="button" id="combo-adicionar" class="botao-voltar combo-adicionar">
+                    + Adicionar produto
+                </button>
+
+                <p class="combo-soma">
+                    Soma dos produtos: <strong id="combo-soma">R$ 0,00</strong>
+                </p>
+            {% else %}
+                <p>Cadastre produtos antes de criar um combo.</p>
+            {% endif %}
         </div>
 
         <div class="campo">
             <label for="preco">Preço do combo (R$)</label>
             <input type="number" id="preco" name="preco" step="0.01" min="0.01"
                    value="{{ combo.preco if combo and combo.preco else '' }}" required>
-            <small>Precisa ser menor que a soma dos preços dos produtos escolhidos.</small>
+            <small>Precisa ser menor que a soma dos preços dos produtos escolhidos (veja a soma acima).</small>
         </div>
 
         <div class="campo">
@@ -73,4 +98,128 @@
 
 </div>
 </div>
+
+<div id="dados-combo" hidden
+     data-produtos="{{ lista_produtos|tojson|forceescape }}"
+     data-iniciais="{{ linhas_iniciais|tojson|forceescape }}"></div>
+
+<script>
+(function () {
+    var dados = document.getElementById("dados-combo");
+    var PRODUTOS = JSON.parse(dados.getAttribute("data-produtos") || "[]");
+    var INICIAIS = JSON.parse(dados.getAttribute("data-iniciais") || "[]");
+    var caixa = document.getElementById("combo-linhas");
+    var botaoAdd = document.getElementById("combo-adicionar");
+    var campoSoma = document.getElementById("combo-soma");
+    if (!caixa) return;
+
+    function dinheiro(v) {
+        return "R$ " + Number(v).toFixed(2).replace(".", ",");
+    }
+
+    function achar(id) {
+        for (var i = 0; i < PRODUTOS.length; i++) {
+            if (String(PRODUTOS[i].id) === String(id)) return PRODUTOS[i];
+        }
+        return null;
+    }
+
+    function atualizar() {
+        var linhas = caixa.querySelectorAll(".combo-linha");
+        var usados = {};
+        var soma = 0;
+
+        linhas.forEach(function (linha) {
+            var sel = linha.querySelector("select");
+            var qtd = linha.querySelector("input");
+            var preco = linha.querySelector(".combo-preco");
+            var prod = achar(sel.value);
+
+            if (prod) {
+                usados[prod.id] = true;
+                qtd.name = "qtd_" + prod.id;
+                qtd.max = prod.estoque;
+                var n = parseInt(qtd.value, 10) || 0;
+                soma += prod.preco * n;
+                preco.textContent = dinheiro(prod.preco) + " un. · " +
+                    dinheiro(prod.preco * n);
+            } else {
+                qtd.removeAttribute("name");
+                preco.textContent = "";
+            }
+        });
+
+        // Impede escolher o mesmo produto duas vezes.
+        linhas.forEach(function (linha) {
+            var sel = linha.querySelector("select");
+            Array.prototype.forEach.call(sel.options, function (op) {
+                op.disabled = op.value !== "" && op.value !== sel.value &&
+                              !!usados[op.value];
+            });
+        });
+
+        campoSoma.textContent = dinheiro(soma);
+    }
+
+    function novaLinha(idProduto, quantidade) {
+        var linha = document.createElement("div");
+        linha.className = "combo-linha";
+
+        var sel = document.createElement("select");
+        sel.setAttribute("aria-label", "Produto");
+        var vazio = document.createElement("option");
+        vazio.value = "";
+        vazio.textContent = "Selecione um produto";
+        sel.appendChild(vazio);
+
+        PRODUTOS.forEach(function (p) {
+            var op = document.createElement("option");
+            op.value = p.id;
+            op.textContent = p.nome + " — " + dinheiro(p.preco) +
+                " (estoque " + p.estoque + ")";
+            sel.appendChild(op);
+        });
+        sel.value = idProduto ? String(idProduto) : "";
+
+        var preco = document.createElement("span");
+        preco.className = "combo-preco";
+
+        var qtd = document.createElement("input");
+        qtd.type = "number";
+        qtd.min = "1";
+        qtd.value = quantidade || 1;
+        qtd.setAttribute("aria-label", "Quantidade");
+
+        var remover = document.createElement("button");
+        remover.type = "button";
+        remover.className = "combo-remover";
+        remover.textContent = "Remover";
+        remover.addEventListener("click", function () {
+            linha.remove();
+            atualizar();
+        });
+
+        sel.addEventListener("change", atualizar);
+        qtd.addEventListener("input", atualizar);
+
+        linha.appendChild(sel);
+        linha.appendChild(preco);
+        linha.appendChild(qtd);
+        linha.appendChild(remover);
+        caixa.appendChild(linha);
+    }
+
+    botaoAdd.addEventListener("click", function () {
+        novaLinha(null, 1);
+        atualizar();
+    });
+
+    if (INICIAIS.length) {
+        INICIAIS.forEach(function (i) { novaLinha(i.id, i.qtd); });
+    } else {
+        novaLinha(null, 1);
+    }
+    atualizar();
+})();
+</script>
 {% endblock %}

@@ -1,202 +1,113 @@
 {% extends "base.html" %}
-    {% block title %}
-    Produtos
-    {% endblock %}
 
-    {% block content %}
+{% block title %}Produtos{% endblock %}
 
-    <div class="titulo-pagina">
+{% block content %}
 
-        <h1>📦 Produtos</h1>
+<div class="titulo-pagina">
+    <h1>Produtos</h1>
+</div>
 
-        <p>
-            Consulte e gerencie os produtos cadastrados na loja.
-        </p>
+<div class="acoes-topo" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <h2>Cadastrados</h2>
 
-    </div>
-
-    <div class="acoes-topo">
-
-        <h2>Produtos cadastrados</h2>
-
-        <a href="{{ url_for('cadastrar_produtos') }}"
-        class="btn btn-primary">
-            + Cadastrar Produto
+    <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">
+            Novo produto
         </a>
 
+        <a href="{{ url_for('admin_categorias') }}" class="btn btn-secondary">
+            🏷 Cadastrar categoria
+        </a>
     </div>
+</div>
 
-    {% if produto %}
+{% if produto %}
+<div class="produtos-grid">
+    {% for produtos in produto %}
+    <div class="produto-card">
 
-        <div class="produtos-grid">
-
-            {% for produtos in produto %}
-
-                <div class="produto-card">
-
-                    <div class="produto-imagem">
-
-                        {% if produtos['imagem'] %}
-
-                            <img
-                                src="{{ url_for('static', filename='imagens/' ~ produtos['imagem']) }}"
-                                alt="Foto de {{ produtos['nome_produto'] }}"
-                            >
-
-                        {% else %}
-
-                            <span>🛍️</span>
-
-                        {% endif %}
-
-                    </div>
-
-                    <div class="produto-info">
-
-                        <h3>
-                            {{ produtos['nome_produto'] }}
-                        </h3>
-
-                        <p class="descricao-produto">
-                            {{ produtos['descricao'] or 'Sem descrição disponível.' }}
-                        </p>
-
-                        <p class="produto-preco">
-                            R$ {{ "%.2f"|format(produtos['preco']) }}
-                        </p>
-
-                        <p class="produto-estoque">
-                            Estoque:
-                            <strong>
-                                {{ produtos['estoque'] }}
-                            </strong>
-                            unidades
-                        </p>
-
-                        <!-- STATUS DO PRODUTO -->
-
-                        <div class="produto-status">
-
-                            {% if produtos['ativo'] == 1 %}
-
-                                <span class="status-ativo">
-                                    ● Ativo
-                                </span>
-
-                            {% else %}
-
-                                <span class="status-inativo">
-                                    ● Inativo
-                                </span>
-
-                            {% endif %}
-
-                        </div>
-
-                    </div>
-
-                    <!-- ACOES DO PRODUTO -->
-
-                    <div class="produto-acoes">
-
-                        <a
-                            href="{{ url_for(
-                                'editar_produto',
-                                id_produtos=produtos['id_produto']
-                            ) }}"
-                            class="btn btn-secondary"
-                        >
-                            ✏️ Editar
-                        </a>
-
-                        <form
-                            action="{{ url_for(
-                                'alterar_status_produto',
-                                id_produto=produtos['id_produto']
-                            ) }}"
-                            method="POST"
-                        >
-                            <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                            {% if produtos['ativo'] == 1 %}
-
-                                <button
-                                    type="submit"
-                                    class="btn btn-inativar"
-                                >
-                                    Desativar
-                                </button>
-
-                            {% else %}
-
-                                <button
-                                    type="submit"
-                                    class="btn btn-ativar"
-                                >
-                                    Ativar
-                                </button>
-
-                            {% endif %}
-
-                        </form>
-
-                        <form
-                            action="{{ url_for(
-                                'excluir_produto',
-                                id_produto=produtos['id_produto']
-                            ) }}"
-                            method="POST"
-                            onsubmit="return confirm('Tem certeza que deseja excluir este produto?');"
-                        >
-                            <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                            <button
-                                type="submit"
-                                class="btn btn-danger"
-                            >
-                                🗑️ Excluir
-                            </button>
-
-                        </form>
-
-                    </div>
-
-                </div>
-
-            {% endfor %}
-
+        <div class="produto-imagem">
+            {% if produtos['imagem'] %}
+            <img src="{{ url_for('static', filename='imagens/' ~ produtos['imagem']) }}"
+                alt="Foto de {{ produtos['nome_produto'] }}">
+            {% else %}
+            <span>Sem foto</span>
+            {% endif %}
         </div>
 
-    {% else %}
+        <div class="produto-info">
+            <h3>{{ produtos['nome_produto'] }}</h3>
 
-        <div class="sem-produtos">
-
-            <div class="sem-produtos-icon">
-                📦
-            </div>
-
-            <h2>Nenhum produto cadastrado</h2>
-
-            <p>
-                Ainda não existem produtos cadastrados.
-                Comece adicionando o primeiro produto da loja.
+            <p class="descricao-produto">
+                {{ produtos['descricao'] or '' }}
             </p>
 
-            <a
-                href="{{ url_for('cadastrar_produtos') }}"
-                class="btn btn-primary"
-            >
-                + Cadastrar Produto
-            </a>
+            <p class="produto-preco">
+                R$ {{ "%.2f"|format(produtos['preco']) }}
+            </p>
 
+            <p class="produto-estoque">
+                Estoque:
+                <strong>{{ produtos['estoque'] }}</strong>
+                unidades
+            </p>
+
+            <div class="produto-status">
+                {% if produtos['ativo'] == 1 %}
+                <span class="status-ativo">● Ativo</span>
+                {% else %}
+                <span class="status-inativo">● Inativo</span>
+                {% endif %}
+
+                {% if produtos['categoria_id'] %}
+                <span>Categoria: {{ produtos['nome_categoria'] }}</span>
+                {% else %}
+                <span>Sem categoria</span>
+                {% endif %}
+            </div>
         </div>
 
-    {% endif %}
+        <div class="produto-acoes">
+            <a href="{{ url_for('editar_produto', id_produtos=produtos['id_produto']) }}" class="btn btn-secondary">
+                Editar
+            </a>
+
+            <form action="{{ url_for('alterar_status_produto', id_produto=produtos['id_produto']) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                {% if produtos['ativo'] == 1 %}
+                <button type="submit" class="btn btn-inativar">
+                    Desativar
+                </button>
+                {% else %}
+                <button type="submit" class="btn btn-ativar">
+                    Ativar
+                </button>
+                {% endif %}
+            </form>
+
+            <form action="{{ url_for('excluir_produto', id_produto=produtos['id_produto']) }}" method="POST"
+                onsubmit="return confirm('Tem certeza que deseja excluir este produto?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button type="submit" class="btn btn-danger">
+                    Excluir
+                </button>
+            </form>
+        </div>
+
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="sem-produtos">
+    <h2>Nenhum produto cadastrado</h2>
+
+    <a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">
+        Novo produto
+    </a>
+</div>
+{% endif %}
 
 {% endblock %}

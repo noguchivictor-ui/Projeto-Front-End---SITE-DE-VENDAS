@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Aparência da loja{% endblock %}
@@ -6,32 +5,18 @@
 {% block content %}
 
 <div class="titulo-pagina">
-    <h1>🎨 Aparência da loja</h1>
-    <p>
-        Altere a imagem de destaque, seu tamanho, sua proporção
-        e os textos exibidos na página inicial.
-    </p>
+    <h1>Aparência</h1>
+    <p>Imagem, textos, cores e fonte dos títulos da loja.</p>
 </div>
 
 <div class="cadastro-container">
     <div class="cadastro-card">
 
-        <form
-            method="POST"
-            enctype="multipart/form-data"
-            class="formulario-produto"
-        >
+        <form method="POST" enctype="multipart/form-data" class="formulario-produto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <input
-                type="hidden"
-                name="csrf_token"
-                value="{{ csrf_token() }}"
-            >
-
-            <!-- Nome da loja -->
             <div class="campo">
                 <label for="nome_loja">Nome da loja</label>
-
                 <input
                     type="text"
                     id="nome_loja"
@@ -41,38 +26,29 @@
                 >
             </div>
 
-            <!-- IMAGEM DA LOGO -->
             <div class="campo">
-                <h2>Imagem de destaque / Logo</h2>
+                <h2>Imagem da página inicial</h2>
 
-                <label for="banner_imagem">
-                    Escolha a imagem
-                </label>
+                <label for="banner_imagem">Escolha a imagem</label>
 
                 <div class="previa-inicio">
                     <img
                         id="previa-banner"
                         {% if config.banner_imagem %}
-                            src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
+                        src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
                         {% endif %}
-                        alt="Pré-visualização da logo da loja"
+                        alt="Pré-visualização da imagem da loja"
                         class="img-inicio proporcao-{{ config.banner_proporcao }}"
                         style="--img-tamanho: {{ config.banner_tamanho }}px;"
-                        {% if not config.banner_imagem %}
-                            hidden
-                        {% endif %}
+                        {% if not config.banner_imagem %}hidden{% endif %}
                     >
                 </div>
 
                 {% if config.banner_imagem %}
-                    <label class="check">
-                        <input
-                            type="checkbox"
-                            name="remover_banner"
-                            value="on"
-                        >
-                        Remover imagem atual
-                    </label>
+                <label class="check">
+                    <input type="checkbox" name="remover_banner" value="on">
+                    Remover imagem atual
+                </label>
                 {% endif %}
 
                 <input
@@ -82,55 +58,30 @@
                     accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                 >
 
-                <small>
-                    Esta imagem será exibida centralizada abaixo do cabeçalho da loja.
-                </small>
+                <small>Aparece no topo da página inicial.</small>
             </div>
 
-            <!-- PROPORÇÃO DA IMAGEM -->
             <div class="campo">
-                <label for="banner_proporcao">
-                    Proporção da imagem
-                </label>
+                <label for="banner_proporcao">Proporção da imagem</label>
 
-                <select
-                    id="banner_proporcao"
-                    name="banner_proporcao"
-                    required
-                >
-                    <option
-                        value="quadrado"
-                        {% if config.banner_proporcao == 'quadrado' %}
-                            selected
-                        {% endif %}
-                    >
+                <select id="banner_proporcao" name="banner_proporcao" required>
+                    <option value="quadrado"
+                        {% if config.banner_proporcao == 'quadrado' %}selected{% endif %}>
                         Quadrado (1:1)
                     </option>
 
-                    <option
-                        value="horizontal"
-                        {% if config.banner_proporcao == 'horizontal' %}
-                            selected
-                        {% endif %}
-                    >
+                    <option value="horizontal"
+                        {% if config.banner_proporcao == 'horizontal' %}selected{% endif %}>
                         Horizontal (3:2)
                     </option>
 
-                    <option
-                        value="vertical"
-                        {% if config.banner_proporcao == 'vertical' %}
-                            selected
-                        {% endif %}
-                    >
+                    <option value="vertical"
+                        {% if config.banner_proporcao == 'vertical' %}selected{% endif %}>
                         Vertical (2:3)
                     </option>
 
-                    <option
-                        value="panoramico"
-                        {% if config.banner_proporcao == 'panoramico' %}
-                            selected
-                        {% endif %}
-                    >
+                    <option value="panoramico"
+                        {% if config.banner_proporcao == 'panoramico' %}selected{% endif %}>
                         Panorâmico (16:9)
                     </option>
                 </select>
@@ -141,12 +92,67 @@
                 </small>
             </div>
 
-            <!-- TAMANHO DA LOGO -->
             <div class="campo">
-                <label for="banner_tamanho">
-                    Tamanho da logo (px)
-                </label>
+                <label for="cor_tema">Cor principal da loja</label>
+                <input
+                    type="color"
+                    id="cor_tema"
+                    name="cor_tema"
+                    value="{{ config.get('cor_tema', '#2738F5') }}"
+                    required
+                >
+                <small>Usada nos links e botões principais.</small>
+            </div>
 
+            <div class="campo">
+                <label for="cor_fundo">Cor de fundo da loja</label>
+                <input
+                    type="color"
+                    id="cor_fundo"
+                    name="cor_fundo"
+                    value="{{ config.get('cor_fundo', '#F4F5F8') }}"
+                    required
+                >
+                <small>Usada no fundo das páginas da loja.</small>
+            </div>
+
+            <div class="campo">
+                <label for="fonte_h1">Tipo de letra dos títulos principais (h1 e h2)</label>
+
+                <select id="fonte_h1" name="fonte_h1" required>
+                    <option value="familjen"
+                        {% if config.get('fonte_h1', 'familjen') == 'familjen' %}selected{% endif %}>
+                        Familjen Grotesk (atual)
+                    </option>
+
+                    <option value="arial"
+                        {% if config.get('fonte_h1') == 'arial' %}selected{% endif %}>
+                        Arial
+                    </option>
+
+                    <option value="georgia"
+                        {% if config.get('fonte_h1') == 'georgia' %}selected{% endif %}>
+                        Georgia
+                    </option>
+
+                    <option value="verdana"
+                        {% if config.get('fonte_h1') == 'verdana' %}selected{% endif %}>
+                        Verdana
+                    </option>
+
+                    <option value="courier"
+                        {% if config.get('fonte_h1') == 'courier' %}selected{% endif %}>
+                        Courier New
+                    </option>
+                </select>
+
+                <small>
+                    Essa fonte será aplicada aos títulos &lt;h1&gt; e &lt;h2&gt; da loja.
+                </small>
+            </div>
+
+            <div class="campo">
+                <label for="banner_tamanho">Largura da imagem (px)</label>
                 <input
                     type="number"
                     id="banner_tamanho"
@@ -157,19 +163,13 @@
                     value="{{ config.banner_tamanho }}"
                     required
                 >
-
                 <small>
-                    Escolha um tamanho entre 40 e 200 pixels.
-                    A prévia será atualizada automaticamente.
+                    Entre 40 e 400 pixels. A prévia será atualizada automaticamente.
                 </small>
             </div>
 
-            <!-- TÍTULO -->
             <div class="campo">
-                <label for="banner_titulo">
-                    Título da loja
-                </label>
-
+                <label for="banner_titulo">Título da loja</label>
                 <input
                     type="text"
                     id="banner_titulo"
@@ -178,25 +178,13 @@
                 >
             </div>
 
-            <!-- TEXTO -->
             <div class="campo">
-                <label for="banner_texto">
-                    Texto sobre a loja
-                </label>
-
-                <textarea
-                    id="banner_texto"
-                    name="banner_texto"
-                    rows="3"
-                >{{ config.banner_texto }}</textarea>
+                <label for="banner_texto">Texto sobre a loja</label>
+                <textarea id="banner_texto" name="banner_texto" rows="3">{{ config.banner_texto }}</textarea>
             </div>
 
-            <!-- BOTÕES -->
             <div class="botoes-formulario">
-                <button
-                    type="submit"
-                    class="botao-cadastrar"
-                >
+                <button type="submit" class="botao-cadastrar">
                     Salvar alterações
                 </button>
 
@@ -209,84 +197,76 @@
                     Ver loja
                 </a>
             </div>
-
         </form>
 
     </div>
 </div>
 
-<!-- PRÉ-VISUALIZAÇÃO -->
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-    const campoImagem = document.getElementById("banner_imagem");
-    const previaBanner = document.getElementById("previa-banner");
-    const seletorProporcao = document.getElementById("banner_proporcao");
-    const campoTamanho = document.getElementById("banner_tamanho");
+    document.addEventListener("DOMContentLoaded", function () {
+        const campoImagem = document.getElementById("banner_imagem");
+        const previaBanner = document.getElementById("previa-banner");
+        const seletorProporcao = document.getElementById("banner_proporcao");
+        const campoTamanho = document.getElementById("banner_tamanho");
 
-    function atualizarPrevia() {
-        const proporcao = seletorProporcao.value;
-        let tamanho = Number(campoTamanho.value);
+        function atualizarPrevia() {
+            const proporcao = seletorProporcao.value;
+            let tamanho = Number(campoTamanho.value);
 
-        if (!Number.isFinite(tamanho)) {
-            tamanho = 120;
-        }
+            if (!Number.isFinite(tamanho)) {
+                tamanho = 120;
+            }
 
-        tamanho = Math.min(400, Math.max(40, tamanho));
+            tamanho = Math.min(400, Math.max(40, tamanho));
 
-        previaBanner.classList.remove(
-            "proporcao-quadrado",
-            "proporcao-horizontal",
-            "proporcao-vertical",
-            "proporcao-panoramico"
-        );
-
-        previaBanner.classList.add("proporcao-" + proporcao);
-
-        previaBanner.style.setProperty(
-            "--img-tamanho",
-            tamanho + "px"
-        );
-    }
-
-    seletorProporcao.addEventListener("change", atualizarPrevia);
-    campoTamanho.addEventListener("input", atualizarPrevia);
-
-    campoImagem.addEventListener("change", function () {
-        const arquivo = campoImagem.files[0];
-
-        if (!arquivo) {
-            return;
-        }
-
-        const formatosPermitidos = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ];
-
-        if (!formatosPermitidos.includes(arquivo.type)) {
-            alert("Selecione uma imagem JPG, PNG ou WEBP.");
-            campoImagem.value = "";
-            return;
-        }
-
-        if (previaBanner.dataset.urlTemporaria) {
-            URL.revokeObjectURL(
-                previaBanner.dataset.urlTemporaria
+            previaBanner.classList.remove(
+                "proporcao-quadrado",
+                "proporcao-horizontal",
+                "proporcao-vertical",
+                "proporcao-panoramico"
             );
+
+            previaBanner.classList.add("proporcao-" + proporcao);
+            previaBanner.style.setProperty("--img-tamanho", tamanho + "px");
         }
 
-        const urlTemporaria = URL.createObjectURL(arquivo);
+        seletorProporcao.addEventListener("change", atualizarPrevia);
+        campoTamanho.addEventListener("input", atualizarPrevia);
 
-        previaBanner.src = urlTemporaria;
-        previaBanner.dataset.urlTemporaria = urlTemporaria;
-        previaBanner.hidden = false;
+        campoImagem.addEventListener("change", function () {
+            const arquivo = campoImagem.files[0];
+
+            if (!arquivo) {
+                return;
+            }
+
+            const formatosPermitidos = [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            ];
+
+            if (!formatosPermitidos.includes(arquivo.type)) {
+                alert("Selecione uma imagem JPG, PNG ou WEBP.");
+                campoImagem.value = "";
+                return;
+            }
+
+            if (previaBanner.dataset.urlTemporaria) {
+                URL.revokeObjectURL(previaBanner.dataset.urlTemporaria);
+            }
+
+            const urlTemporaria = URL.createObjectURL(arquivo);
+
+            previaBanner.src = urlTemporaria;
+            previaBanner.dataset.urlTemporaria = urlTemporaria;
+            previaBanner.hidden = false;
+
+            atualizarPrevia();
+        });
 
         atualizarPrevia();
     });
-
-    atualizarPrevia();
-});
 </script>
 
 {% endblock %}
