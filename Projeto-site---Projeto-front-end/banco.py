@@ -53,6 +53,7 @@ def criar_banco():
                 estoque INTEGER NOT NULL,
                 imagem TEXT,
                 ativo INTEGER NOT NULL DEFAULT 1,
+                arquivado INTEGER NOT NULL DEFAULT 0,
                 mais_vendido INTEGER NOT NULL DEFAULT 0,
                 preco_promocional REAL DEFAULT NULL,
                 categoria_id INTEGER,
@@ -182,6 +183,9 @@ def criar_banco():
                 ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1
             """)
 
+        if "arquivado" not in nomes_colunas:
+            banco.execute("ALTER TABLE produtos ADD COLUMN arquivado INTEGER NOT NULL DEFAULT 0")
+
         if "mais_vendido" not in nomes_colunas:
             banco.execute("""
                 ALTER TABLE produtos
@@ -263,6 +267,24 @@ def adicionar_categoria(nome_categoria):
 
         return cursor.lastrowid
 
+def excluir_categoria(id_categoria):
+    with conexao_segura() as banco:
+        categoria = banco.execute("""
+            SELECT id_categoria
+            FROM categorias
+            WHERE id_categoria = ?
+        """, (id_categoria,)).fetchone()
+
+        if categoria is None:
+            raise ValueError("Categoria não encontrada.")
+
+        banco.execute("""
+            DELETE FROM categorias
+            WHERE id_categoria = ?
+        """, (id_categoria,))
+
+        return True
+
 def listar_produtos():
     with conexao_segura() as banco:
         produtos = banco.execute("""
@@ -283,7 +305,7 @@ def listar_produtos_ativos():
         produtos = banco.execute("""
             SELECT *
             FROM produtos
-            WHERE ativo = 1
+            WHERE ativo = 1 AND COALESCE(arquivado, 0) = 0
             ORDER BY id_produto DESC
         """).fetchall()
 
@@ -297,6 +319,7 @@ def listar_mais_vendidos(limite=None):
             SELECT *
             FROM produtos
             WHERE ativo = 1
+              AND COALESCE(arquivado, 0) = 0
               AND mais_vendido = 1
             ORDER BY id_produto DESC
         """
@@ -442,11 +465,26 @@ def atualizar_preco_promocional(
 
 
 def excluir_produto(id_produto):
+    """Exclui de verdade quando não há vínculos; caso contrário, arquiva."""
     with conexao_segura() as banco:
-        banco.execute("""
-            DELETE FROM produtos
-            WHERE id_produto = ?
-        """, (id_produto,))
+        existe = banco.execute(
+            "SELECT 1 FROM produtos WHERE id_produto = ?", (id_produto,)
+        ).fetchone()
+        if not existe:
+            return "nao_encontrado"
+        pedido = banco.execute(
+            "SELECT 1 FROM itens_pedidos WHERE produto_id = ? LIMIT 1", (id_produto,)
+        ).fetchone()
+        combo = banco.execute(
+            "SELECT 1 FROM combo_itens WHERE produto_id = ? LIMIT 1", (id_produto,)
+        ).fetchone()
+        if pedido or combo:
+            banco.execute(
+                "UPDATE produtos SET ativo = 0, arquivado = 1 WHERE id_produto = ?", (id_produto,)
+            )
+            return "arquivado"
+        banco.execute("DELETE FROM produtos WHERE id_produto = ?", (id_produto,))
+        return "excluido"
 
 
 # ==================================================
@@ -551,11 +589,20 @@ def buscar_cliente(id_cliente):
 
 
 def excluir_cliente(id_cliente):
+    """Não apaga clientes ligados a pedidos para preservar o histórico."""
     with conexao_segura() as banco:
-        banco.execute("""
-            DELETE FROM clientes
-            WHERE id_cliente = ?
-        """, (id_cliente,))
+        existe = banco.execute(
+            "SELECT 1 FROM clientes WHERE id_cliente = ?", (id_cliente,)
+        ).fetchone()
+        if not existe:
+            return "nao_encontrado"
+        possui_pedido = banco.execute(
+            "SELECT 1 FROM pedido WHERE cliente_id = ? LIMIT 1", (id_cliente,)
+        ).fetchone()
+        if possui_pedido:
+            return "possui_pedidos"
+        banco.execute("DELETE FROM clientes WHERE id_cliente = ?", (id_cliente,))
+        return "excluido"
 
 
 # ==================================================
@@ -652,15 +699,19 @@ def resumo_itens_pedidos(ids_pedidos):
         return resumo
 
     with conexao_segura() as banco:
-        tem_combo = "combo_nome" in _colunas_de(banco, "itens_pedidos")
+        colunas_itens = _colunas_de(banco, "itens_pedidos")
+        tem_combo = "combo_nome" in colunas_itens
+        tem_personalizacao = "personalizacao" in colunas_itens
         coluna_combo = "i.combo_nome" if tem_combo else "NULL"
+        coluna_personalizacao = "i.personalizacao" if tem_personalizacao else "NULL"
         marcas = ", ".join("?" for _ in ids_pedidos)
 
         linhas = banco.execute(f"""
             SELECT i.pedido_id,
                    i.quantidade,
                    pr.nome_produto,
-                   {coluna_combo} AS combo_nome
+                   {coluna_combo} AS combo_nome,
+                   {coluna_personalizacao} AS personalizacao
             FROM itens_pedidos i
             LEFT JOIN produtos pr ON pr.id_produto = i.produto_id
             WHERE i.pedido_id IN ({marcas})
@@ -687,6 +738,7 @@ def resumo_itens_pedidos(ids_pedidos):
                 "nome": linha["nome_produto"] or "Produto removido",
                 "quantidade": linha["quantidade"],
                 "tipo": "Produto",
+                "personalizacao": linha["personalizacao"] or "[]",
             })
 
     return resumo
@@ -744,7 +796,8 @@ def atualizar_pedido(
 def buscar_pedido(id_pedido):
     with conexao_segura() as banco:
         pedido = banco.execute("""
-            SELECT p.*, c.cpf AS cpf_cliente
+            SELECT p.*, c.cpf AS cpf_cliente,
+                   c.nome_cliente, c.telefone, c.endereco, c.cep, c.email
             FROM pedido p
             LEFT JOIN clientes c
                 ON c.id_cliente = p.cliente_id
@@ -1098,31 +1151,75 @@ def atualizar_status_combo(id_combo, novo_status):
 
 
 def excluir_combo(id_combo):
+    """Preserva combos registrados em pedidos, arquivando-os."""
     with conexao_segura() as banco:
-        banco.execute("""
-            DELETE FROM combos
-            WHERE id_combo = ?
-        """, (id_combo,))
+        existe = banco.execute(
+            "SELECT 1 FROM combos WHERE id_combo = ?", (id_combo,)
+        ).fetchone()
+        if not existe:
+            return "nao_encontrado"
+        colunas = _colunas_de(banco, "itens_pedidos")
+        possui_pedido = False
+        if "combo_id" in colunas:
+            possui_pedido = banco.execute(
+                "SELECT 1 FROM itens_pedidos WHERE combo_id = ? LIMIT 1", (id_combo,)
+            ).fetchone() is not None
+        if possui_pedido:
+            banco.execute("UPDATE combos SET ativo = 0 WHERE id_combo = ?", (id_combo,))
+            return "arquivado"
+        banco.execute("DELETE FROM combos WHERE id_combo = ?", (id_combo,))
+        return "excluido"
+
 
 
 # ==================================================
 # CONFIGURAÇÕES DA LOJA
-# Logo, proporção, nome e banner
+# Logo, proporção, nome, banner e personalização
 # ==================================================
 
 CONFIG_PADRAO = {
+    # Identidade da loja
     "nome_loja": "Minha Loja",
-    "cor_tema": "#2738F5",
-    "cor_fundo": "#F4F5F8",
+
+    # Cores da loja
+    "cor_tema": "#B9AAA0",
+    "cor_fundo": "#F8F7F5",
+    "cor_fundo_secundario": "#F0EEEB",
+    "cor_texto": "#393431",
+    "cor_texto_suave": "#706963",
+    "cor_texto_secundario": "#706963",
+    "cor_borda": "#E5E0DC",
+    "cor_botao": "#75665D",
+    "cor_botao_texto": "#FFFFFF",
+    "cor_sucesso": "#496B55",
+    "cor_erro": "#985B55",
+
+    # Fonte
     "fonte_h1": "familjen",
+
+    # Frete
+    "frete_ativo": "0",
     "frete_fixo": "0.00",
     "frete_endereco_origem": "",
     "frete_origem_lat": "",
     "frete_origem_lon": "",
     "frete_faixas": "[]",
+
+    # Logotipo
     "logo": "",
     "logo_proporcao": "quadrado",
     "mostrar_nome": "1",
+
+    # Personalização do logotipo
+    "logo_formato": "arredondado",
+    "logo_layout": "horizontal",
+    "logo_tamanho": "100",
+    "logo_borda": "0",
+    "logo_borda_cor": "#D9D9D9",
+    "logo_borda_espessura": "1",
+    "logo_ajuste": "contain",
+
+    # Banner
     "banner_imagem": "",
     "banner_proporcao": "quadrado",
     "banner_tamanho": "120",
@@ -1131,24 +1228,43 @@ CONFIG_PADRAO = {
         "Descubra nossos produtos e aproveite "
         "ofertas especiais para você."
     ),
+
+    # PIX
     "pix_chave": "",
     "pix_nome": "",
     "pix_cidade": "",
     "pix_whatsapp": "",
+    "pix_whatsapp_ativo": "1",
+    "pix_tipo_chave": "auto",
+    "pix_provedor": "estatico",
+    "pix_mp_token": "",
+    "pix_asaas_key": "",
+    "pix_asaas_sandbox": "0",
+    "pix_webhook_token": "",
 }
 
 
 def cor_hex_valida(valor):
     """Aceita somente cores hexadecimais no formato #RRGGBB."""
     valor = str(valor or "")
+
     return (
         len(valor) == 7
         and valor.startswith("#")
-        and all(caractere in "0123456789abcdefABCDEF" for caractere in valor[1:])
+        and all(
+            caractere in "0123456789abcdefABCDEF"
+            for caractere in valor[1:]
+        )
     )
 
 
-FONTES_H1 = {"familjen", "arial", "georgia", "verdana", "courier"}
+FONTES_H1 = {
+    "familjen",
+    "arial",
+    "georgia",
+    "verdana",
+    "courier",
+}
 
 TAMANHO_IMAGEM_MIN = 40
 TAMANHO_IMAGEM_MAX = 400
@@ -1160,12 +1276,25 @@ PROPORCOES_LOGO = {
     "panoramico",
 }
 
+FORMATOS_LOGO = {
+    "quadrado",
+    "arredondado",
+    "circular",
+}
+
+LAYOUTS_LOGO = {
+    "horizontal",
+    "vertical",
+    "somente_logo",
+}
+
 
 def obter_config():
     """
     Retorna as configurações salvas no banco.
     Configurações ainda não cadastradas usam os valores padrão.
     """
+
     with conexao_segura() as banco:
         linhas = banco.execute("""
             SELECT chave, valor
@@ -1175,31 +1304,101 @@ def obter_config():
     config = CONFIG_PADRAO.copy()
 
     for linha in linhas:
-        config[linha["chave"]] = linha["valor"] or ""
+        config[linha["chave"]] = (
+            linha["valor"]
+            if linha["valor"] is not None
+            else ""
+        )
 
-    if not cor_hex_valida(config.get("cor_tema")):
-        config["cor_tema"] = CONFIG_PADRAO["cor_tema"]
+    # Validar cores
+    for chave in (
+        "cor_tema",
+        "cor_fundo",
+        "cor_fundo_secundario",
+        "cor_texto",
+        "cor_texto_suave",
+        "cor_texto_secundario",
+        "cor_borda",
+        "cor_botao",
+        "cor_botao_texto",
+        "cor_sucesso",
+        "cor_erro",
+    ):
+        if not cor_hex_valida(config.get(chave)):
+            config[chave] = CONFIG_PADRAO[chave]
 
+    # Validar fonte
     if config.get("fonte_h1") not in FONTES_H1:
         config["fonte_h1"] = CONFIG_PADRAO["fonte_h1"]
 
+    # Validar proporção antiga do logo
     if config.get("logo_proporcao") not in PROPORCOES_LOGO:
         config["logo_proporcao"] = "quadrado"
 
+    # Validar formato do logo
+    if config.get("logo_formato") not in FORMATOS_LOGO:
+        config["logo_formato"] = "arredondado"
+
+    # Validar layout do logo
+    if config.get("logo_layout") not in LAYOUTS_LOGO:
+        config["logo_layout"] = "horizontal"
+
+    # Validar tamanho do logo
+    try:
+        tamanho_logo = int(config.get("logo_tamanho"))
+    except (TypeError, ValueError):
+        tamanho_logo = 100
+
+    config["logo_tamanho"] = str(
+        min(200, max(40, tamanho_logo))
+    )
+
+    # Validar borda do logo
+    if str(config.get("logo_borda")) not in ("0", "1"):
+        config["logo_borda"] = "0"
+    else:
+        config["logo_borda"] = str(config["logo_borda"])
+
+    # Validar cor da borda
+    if not cor_hex_valida(config.get("logo_borda_cor")):
+        config["logo_borda_cor"] = "#D9D9D9"
+
+    # Validar espessura da borda
+    try:
+        espessura = int(config.get("logo_borda_espessura"))
+    except (TypeError, ValueError):
+        espessura = 1
+
+    config["logo_borda_espessura"] = str(
+        min(8, max(0, espessura))
+    )
+
+    # Validar ajuste da imagem
+    if config.get("logo_ajuste") not in ("contain", "cover"):
+        config["logo_ajuste"] = "contain"
+
+    # Validar proporção do banner
     if config.get("banner_proporcao") not in PROPORCOES_LOGO:
         config["banner_proporcao"] = "quadrado"
 
+    # Validar tamanho do banner
     try:
-        tamanho = int(config.get("banner_tamanho"))
+        tamanho_banner = int(config.get("banner_tamanho"))
     except (TypeError, ValueError):
-        tamanho = int(CONFIG_PADRAO["banner_tamanho"])
+        tamanho_banner = int(CONFIG_PADRAO["banner_tamanho"])
 
     config["banner_tamanho"] = str(
-        min(TAMANHO_IMAGEM_MAX, max(TAMANHO_IMAGEM_MIN, tamanho))
+        min(
+            TAMANHO_IMAGEM_MAX,
+            max(TAMANHO_IMAGEM_MIN, tamanho_banner)
+        )
     )
 
-    if config.get("mostrar_nome") not in ("0", "1"):
+    # Validar exibição do nome
+    if str(config.get("mostrar_nome")) not in ("0", "1"):
         config["mostrar_nome"] = "1"
+    else:
+        config["mostrar_nome"] = str(config["mostrar_nome"])
 
     return config
 
@@ -1209,25 +1408,119 @@ def salvar_config(valores):
     Salva configurações novas ou atualiza as existentes.
     Recebe um dicionário com pares chave/valor.
     """
+
     valores_permitidos = set(CONFIG_PADRAO.keys())
 
+    chaves_cor = {
+        "cor_tema",
+        "cor_fundo",
+        "cor_texto",
+        "cor_texto_suave",
+        "cor_texto_secundario",
+        "cor_fundo_secundario",
+        "cor_borda",
+        "cor_botao",
+        "cor_botao_texto",
+        "cor_sucesso",
+        "cor_erro",
+        "logo_borda_cor",
+    }
+
     with conexao_segura() as banco:
+
         for chave, valor in valores.items():
+
+            # Não salvar configurações desconhecidas
             if chave not in valores_permitidos:
                 continue
 
+            # Validar cores
+            if chave in chaves_cor:
+                if not cor_hex_valida(valor):
+                    raise ValueError(
+                        f"Cor inválida para {chave}."
+                    )
+
+            # Validar fonte
+            if chave == "fonte_h1":
+                if valor not in FONTES_H1:
+                    raise ValueError(
+                        "Selecione uma fonte válida para os títulos."
+                    )
+
+            # Validar proporção antiga do logo
             if chave == "logo_proporcao":
                 if valor not in PROPORCOES_LOGO:
                     raise ValueError(
                         "Proporção do logo inválida."
                     )
 
+            # Validar formato do logo
+            if chave == "logo_formato":
+                if valor not in FORMATOS_LOGO:
+                    raise ValueError(
+                        "Formato do logo inválido."
+                    )
+
+            # Validar layout do logo
+            if chave == "logo_layout":
+                if valor not in LAYOUTS_LOGO:
+                    raise ValueError(
+                        "Layout do logo inválido."
+                    )
+
+            # Validar tamanho do logo
+            if chave == "logo_tamanho":
+                try:
+                    valor = int(valor)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "Tamanho do logo inválido."
+                    )
+
+                if not 40 <= valor <= 200:
+                    raise ValueError(
+                        "Tamanho do logo fora do limite permitido."
+                    )
+
+            # Validar borda
+            if chave == "logo_borda":
+                valor = str(valor)
+
+                if valor not in ("0", "1"):
+                    raise ValueError(
+                        "Configuração da borda inválida."
+                    )
+
+            # Validar espessura da borda
+            if chave == "logo_borda_espessura":
+                try:
+                    valor = int(valor)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "Espessura da borda inválida."
+                    )
+
+                if not 0 <= valor <= 8:
+                    raise ValueError(
+                        "Espessura da borda fora do limite permitido."
+                    )
+
+            # Validar ajuste da imagem
+            if chave == "logo_ajuste":
+                if valor not in ("contain", "cover"):
+                    raise ValueError(
+                        "Ajuste da imagem inválido."
+                    )
+
+            # Validar proporção do banner
             if chave == "banner_proporcao":
                 if valor not in PROPORCOES_LOGO:
                     raise ValueError(
                         "Proporção da imagem inválida."
                     )
 
+            # Validar tamanho do banner
             if chave == "banner_tamanho":
                 try:
                     valor = int(valor)
@@ -1245,6 +1538,7 @@ def salvar_config(valores):
                         "Tamanho fora do limite permitido."
                     )
 
+            # Validar exibição do nome
             if chave == "mostrar_nome":
                 valor = str(valor)
 
@@ -1253,22 +1547,17 @@ def salvar_config(valores):
                         "Valor inválido para mostrar_nome."
                     )
 
-            if chave in ("cor_tema", "cor_fundo") and not cor_hex_valida(valor):
-                raise ValueError("Selecione uma cor válida para a loja.")
-
-            if chave == "fonte_h1" and valor not in FONTES_H1:
-                raise ValueError("Selecione uma fonte válida para os títulos.")
-
+            # Converter valores para texto
             if valor is not None:
                 valor = str(valor)
 
+            # Salvar ou atualizar no SQLite
             banco.execute("""
                 INSERT INTO configuracao (chave, valor)
                 VALUES (?, ?)
                 ON CONFLICT(chave)
                 DO UPDATE SET valor = excluded.valor
             """, (chave, valor))
-
 
 # ==================================================
 # AUTENTICAÇÃO
@@ -1526,3 +1815,129 @@ def redefinir_senha_com_token(
 if __name__ == "__main__":
     criar_banco()
     print("Banco de dados criado ou atualizado com sucesso.")
+
+# ==================================================
+# PAGINAÇÃO NO BANCO DE DADOS (PAINEL ADMINISTRATIVO)
+# ==================================================
+
+def listar_produtos_paginado(q="", filtro="todos", categoria_id=None, limite=12, offset=0):
+    condicoes = []
+    parametros = []
+    if q:
+        condicoes.append("p.nome_produto LIKE ?")
+        parametros.append(f"%{q}%")
+    if categoria_id:
+        condicoes.append("p.categoria_id = ?")
+        parametros.append(int(categoria_id))
+    if filtro == "ativos":
+        condicoes.append("p.ativo = 1 AND COALESCE(p.arquivado, 0) = 0")
+    elif filtro == "inativos":
+        condicoes.append("p.ativo = 0 AND COALESCE(p.arquivado, 0) = 0")
+    elif filtro == "arquivados":
+        condicoes.append("COALESCE(p.arquivado, 0) = 1")
+    elif filtro == "promocao":
+        condicoes.append("p.ativo = 1 AND COALESCE(p.arquivado, 0) = 0 AND p.preco_promocional IS NOT NULL AND p.preco_promocional < p.preco")
+    elif filtro == "sem_estoque":
+        condicoes.append("COALESCE(p.arquivado, 0) = 0 AND COALESCE(p.estoque, 0) <= 0")
+    elif filtro == "estoque":
+        condicoes.append("COALESCE(p.arquivado, 0) = 0 AND COALESCE(p.estoque, 0) > 0")
+    where = " WHERE " + " AND ".join(condicoes) if condicoes else ""
+    limite = max(1, min(int(limite), 100))
+    offset = max(0, int(offset))
+    with conexao_segura() as banco:
+        total = banco.execute(f"SELECT COUNT(*) FROM produtos p{where}", parametros).fetchone()[0]
+        registros = banco.execute(f"""
+            SELECT p.*, c.nome_categoria
+            FROM produtos p
+            LEFT JOIN categorias c ON c.id_categoria = p.categoria_id
+            {where}
+            ORDER BY p.id_produto DESC
+            LIMIT ? OFFSET ?
+        """, [*parametros, limite, offset]).fetchall()
+    return registros, total
+
+
+def listar_clientes_paginado(q="", filtro="todos", limite=15, offset=0):
+    condicoes = []
+    parametros = []
+    if q:
+        termo = f"%{q}%"
+        condicoes.append("(c.nome_cliente LIKE ? OR COALESCE(c.email, cc.email, '') LIKE ? OR c.cpf LIKE ?)")
+        parametros.extend([termo, termo, termo])
+    if filtro == "com_email":
+        condicoes.append("COALESCE(c.email, cc.email, '') <> ''")
+    elif filtro == "sem_email":
+        condicoes.append("COALESCE(c.email, cc.email, '') = ''")
+    where = " WHERE " + " AND ".join(condicoes) if condicoes else ""
+    limite = max(1, min(int(limite), 100))
+    offset = max(0, int(offset))
+    with conexao_segura() as banco:
+        total = banco.execute(f"""
+            SELECT COUNT(*) FROM clientes c
+            LEFT JOIN contas_clientes cc ON cc.cliente_id = c.id_cliente
+            {where}
+        """, parametros).fetchone()[0]
+        registros = banco.execute(f"""
+            SELECT c.id_cliente, c.nome_cliente, c.cpf, c.telefone, c.endereco, c.cep,
+                   COALESCE(c.email, cc.email) AS email
+            FROM clientes c
+            LEFT JOIN contas_clientes cc ON cc.cliente_id = c.id_cliente
+            {where}
+            ORDER BY c.id_cliente DESC
+            LIMIT ? OFFSET ?
+        """, [*parametros, limite, offset]).fetchall()
+    return registros, total
+
+
+def listar_pedidos_paginado(data_inicio=None, data_fim=None, status=None, busca=None, limite=15, offset=0):
+    condicoes = []
+    parametros = []
+    if data_inicio:
+        condicoes.append(f"{_DATA_ISO_PEDIDO} >= ?")
+        parametros.append(data_inicio)
+    if data_fim:
+        condicoes.append(f"{_DATA_ISO_PEDIDO} <= ?")
+        parametros.append(data_fim)
+    if status:
+        condicoes.append("p.status = ?")
+        parametros.append(status)
+    if busca:
+        termo = f"%{busca}%"
+        condicoes.append("""(CAST(p.id_pedido AS TEXT) = ? OR c.nome_cliente LIKE ? OR c.cpf LIKE ?
+            OR EXISTS (SELECT 1 FROM itens_pedidos i LEFT JOIN produtos pr ON pr.id_produto=i.produto_id
+                       WHERE i.pedido_id=p.id_pedido AND pr.nome_produto LIKE ?))""")
+        parametros.extend([busca.lstrip("#"), termo, termo, termo])
+    where = " WHERE " + " AND ".join(condicoes) if condicoes else ""
+    limite = max(1, min(int(limite), 100))
+    offset = max(0, int(offset))
+    with conexao_segura() as banco:
+        colunas_pedido = {r["name"] for r in banco.execute("PRAGMA table_info(pedido)")}
+        nome_cliente_sql = (
+            "COALESCE(p.nome_entrega, c.nome_cliente)"
+            if "nome_entrega" in colunas_pedido
+            else "c.nome_cliente"
+        )
+        total = banco.execute(f"""
+            SELECT COUNT(*) FROM pedido p LEFT JOIN clientes c ON c.id_cliente=p.cliente_id {where}
+        """, parametros).fetchone()[0]
+        registros = banco.execute(f"""
+            SELECT p.*, c.cpf AS cpf_cliente,
+                   {nome_cliente_sql} AS nome_cliente
+            FROM pedido p LEFT JOIN clientes c ON c.id_cliente=p.cliente_id
+            {where} ORDER BY p.id_pedido DESC LIMIT ? OFFSET ?
+        """, [*parametros, limite, offset]).fetchall()
+    return registros, total
+
+
+def listar_combos_paginado(apenas_ativos=False, limite=12, offset=0):
+    limite = max(1, min(int(limite), 100))
+    offset = max(0, int(offset))
+    where = "WHERE ativo = 1" if apenas_ativos else ""
+    with conexao_segura() as banco:
+        total = banco.execute(f"SELECT COUNT(*) FROM combos {where}").fetchone()[0]
+        registros = banco.execute(f"""
+            SELECT * FROM combos {where}
+            ORDER BY id_combo DESC LIMIT ? OFFSET ?
+        """, (limite, offset)).fetchall()
+        combos = [_completar_dados_combo(banco, registro) for registro in registros]
+    return combos, total

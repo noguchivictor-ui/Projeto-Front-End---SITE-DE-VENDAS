@@ -1,0 +1,37 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Modalidade de entrega{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Modalidade de entrega</h1>
+    <p>Escolha se o checkout deverá calcular frete ou oferecer frete grátis.</p>
+</div>
+
+<form method="post" class="painel-form">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>
+        <input
+            type="checkbox"
+            name="frete_ativo"
+            value="1"
+            {% if frete_ativo == '1' %}checked{% endif %}
+        >
+        Loja trabalha com cálculo de frete
+    </label>
+
+    <p>
+        Desmarcado: entrega com frete grátis (R$ 0,00). O cliente continua obrigado a informar CEP e endereço completos para a loja realizar o envio.
+    </p>
+
+    <button type="submit" class="btn btn-primary">
+        Salvar
+    </button>
+
+</form>
+
+{% endblock %}

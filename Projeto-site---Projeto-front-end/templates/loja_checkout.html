@@ -44,13 +44,46 @@
             </div>
 
             <div>
-                <label for="endereco">Endereço de entrega</label>
-                <input type="text" id="endereco" name="endereco" required value="{{ dados.endereco if dados else '' }}">
+                <label for="endereco">Endereço completo de entrega</label>
+                <input type="text" id="endereco" name="endereco"
+                    placeholder="Rua, número, complemento, bairro, cidade e UF" required
+                    value="{{ dados.endereco if dados else '' }}">
             </div>
         </div>
 
+        {% if loja.frete_ativo != '1' %}
+        <p class="aviso-retirada">
+            Entrega com frete grátis. Informe o endereço completo para que a loja possa realizar o envio.
+        </p>
+        {% endif %}
+
         <label for="email">E-mail</label>
         <input type="email" id="email" name="email" required value="{{ dados.email if dados else '' }}">
+
+        <div class="campo-pagamento">
+            <label>Forma de pagamento</label>
+
+            <div class="duas-colunas">
+                <label class="opcao-pagamento">
+                    <input type="radio" name="forma_pagamento" value="pix" {% if not dados or
+                        dados.forma_pagamento=='pix' %}checked{% endif %} required>
+                    <span>
+                        <strong>Pix</strong>
+                        <small>Pagamento via QR Code ou Pix copia e cola.</small>
+                    </span>
+                </label>
+
+                <label class="opcao-pagamento">
+                    <input type="radio" name="forma_pagamento" value="whatsapp" {% if dados and
+                        dados.forma_pagamento=='whatsapp' %}checked{% endif %} required>
+                    <span>
+                        <strong>WhatsApp</strong>
+                        <small>Falar com a loja para combinar o pagamento.</small>
+                    </span>
+                </label>
+            </div>
+        </div>
+
 
         <button type="submit" class="btn btn-principal">
             Confirmar pedido
@@ -65,7 +98,10 @@
             <span>
                 {{ item.quantidade }}× {{ item.produto['nome_produto'] }}
             </span>
-            <span>R$ {{ "%.2f"|format(item.subtotal) }}</span>
+
+            <span>
+                R$ {{ "%.2f"|format(item.subtotal) }}
+            </span>
         </div>
         {% endfor %}
 
@@ -74,38 +110,70 @@
             <span>
                 {{ item.quantidade }}× Combo {{ item.combo['nome'] }}
             </span>
-            <span>R$ {{ "%.2f"|format(item.subtotal) }}</span>
+
+            <span>
+                R$ {{ "%.2f"|format(item.subtotal) }}
+            </span>
         </div>
         {% endfor %}
 
         <div class="resumo-linha">
             <span>Subtotal</span>
-            <strong>R$ {{ "%.2f"|format(valor_total) }}</strong>
+
+            <strong>
+                R$ {{ "%.2f"|format(valor_total) }}
+            </strong>
         </div>
 
         <div class="resumo-linha">
             <span>Frete</span>
+
             <strong id="frete-valor">
-                {% if valor_frete > 0 %}R$ {{ "%.2f"|format(valor_frete) }}{% else %}Grátis{% endif %}
+                {% if loja.frete_ativo == '1' %}
+                {% if valor_frete > 0 %}
+                R$ {{ "%.2f"|format(valor_frete) }}
+                {% else %}
+                A calcular
+                {% endif %}
+                {% else %}
+                Grátis
+                {% endif %}
             </strong>
         </div>
 
         <div class="resumo-linha resumo-total">
             <span>Total</span>
-            <strong id="frete-total">R$ {{ "%.2f"|format(total_com_frete) }}</strong>
+
+            <strong id="frete-total">
+                R$ {{ "%.2f"|format(total_com_frete) }}
+            </strong>
         </div>
     </aside>
 </div>
 
-
 <script>
-(function () {
-    const campoCep = document.querySelector('[name="cep"]');
-    if (!campoCep) return;
+    (function () {
 
-    const resumo = document.getElementById("resumo-pedido");
+        const resumo = document.getElementById("resumo-pedido");
+
+        if (!resumo) return;
+
+        const freteAtivo = {{ 'true' if loja.frete_ativo == '1' else 'false'
+    }};
+
     const elValor = document.getElementById("frete-valor");
     const elTotal = document.getElementById("frete-total");
+
+    // Frete desativado: valor sempre zero e sem cálculo.
+    if (!freteAtivo) {
+        elValor.textContent = "Grátis";
+        return;
+    }
+
+    const campoCep = document.querySelector('[name="cep"]');
+
+    if (!campoCep) return;
+
     const urlFrete = resumo.dataset.urlFrete;
 
     let ultimoCep = "";
@@ -115,39 +183,52 @@
     }
 
     function calcularFrete() {
+
         const cep = campoCep.value.replace(/\D/g, "");
 
-        if (cep.length !== 8 || cep === ultimoCep) return;
+        if (cep.length !== 8 || cep === ultimoCep) {
+            return;
+        }
 
         ultimoCep = cep;
 
         fetch(urlFrete + "?cep=" + encodeURIComponent(cep), {
-            headers: { "Accept": "application/json" }
-        })
-        .then(function (resposta) {
-            return resposta.json();
-        })
-        .then(function (dados) {
-            if (!dados.ok) {
-                ultimoCep = "";
-                return;
+            headers: {
+                "Accept": "application/json"
             }
-
-            elValor.textContent =
-                Number(dados.frete) > 0
-                    ? dinheiro(dados.frete)
-                    : "Grátis";
-
-            elTotal.textContent = dinheiro(dados.total);
         })
-        .catch(function () {
-            ultimoCep = "";
-        });
+
+            .then(function (resposta) {
+                return resposta.json();
+            })
+
+            .then(function (dados) {
+
+                if (!dados.ok) {
+                    ultimoCep = "";
+                    return;
+                }
+
+                elValor.textContent =
+                    Number(dados.frete) > 0
+                        ? dinheiro(dados.frete)
+                        : "Grátis";
+
+                elTotal.textContent = dinheiro(dados.total);
+
+            })
+
+            .catch(function () {
+                ultimoCep = "";
+            });
     }
 
     campoCep.addEventListener("input", calcularFrete);
     campoCep.addEventListener("blur", calcularFrete);
+
     calcularFrete();
-})();
+
+}) ();
 </script>
+
 {% endblock %}

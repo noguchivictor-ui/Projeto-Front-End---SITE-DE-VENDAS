@@ -1,0 +1,421 @@
+
+{% extends 'loja_base.html' %}
+
+{% block title %}{{ produto['nome_produto'] }}{% endblock %}
+
+{% block content %}
+
+<main class="produto-detalhe">
+
+    <!-- Galeria de imagens -->
+    <div class="detalhe-galeria">
+
+        <div class="detalhe-foto">
+
+            {% if produto['imagem'] %}
+                <img
+                    id="imagem-principal"
+                    src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}"
+                    alt="{{ produto['nome_produto'] }}"
+                >
+            {% elif imagens %}
+                <img
+                    id="imagem-principal"
+                    src="{{ url_for('static', filename='imagens/' ~ imagens[0]['arquivo']) }}"
+                    alt="{{ produto['nome_produto'] }}"
+                >
+            {% else %}
+                <div class="imagem-placeholder">
+                    Imagem não disponível
+                </div>
+            {% endif %}
+
+        </div>
+
+        {% if produto['imagem'] or imagens %}
+
+            <div class="miniaturas-galeria">
+
+                {% if produto['imagem'] %}
+                    <button
+                        type="button"
+                        class="miniatura-galeria ativa"
+                        data-src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}"
+                        aria-label="Foto principal"
+                    >
+                        <img
+                            src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}"
+                            alt="Foto principal"
+                        >
+                    </button>
+                {% endif %}
+
+                {% for imagem in imagens %}
+                    <button
+                        type="button"
+                        class="miniatura-galeria"
+                        data-src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}"
+                        aria-label="Foto adicional {{ loop.index }}"
+                    >
+                        <img
+                            src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}"
+                            alt="Foto adicional {{ loop.index }}"
+                        >
+                    </button>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Informações do produto -->
+    <div class="detalhe-info">
+
+        <p class="sobretitulo">
+            {{ loja.nome_loja }}
+        </p>
+
+        <h1>
+            {{ produto['nome_produto'] }}
+        </h1>
+
+        <button
+            type="button"
+            class="favorito-produto favorito-detalhe"
+            data-id="{{ produto['id_produto'] }}"
+            data-nome="{{ produto['nome_produto']|e }}"
+            data-url="{{ request.path }}"
+            aria-label="Adicionar aos favoritos"
+            aria-pressed="false"
+        >
+            ♡ Adicionar aos favoritos
+        </button>
+
+        <p class="descricao-produto-detalhe">
+            {{ produto['descricao'] or '' }}
+        </p>
+
+
+        <!-- Preços -->
+        {% set preco_atual = preco_final(produto)|float %}
+        {% set preco_original = produto['preco']|float %}
+        {% set preco_global = preco_promocao_geral(produto) %}
+
+        {% set promocao_global_aplicada = (
+            preco_global is not none
+            and (preco_atual|round(2)) == (preco_global|float|round(2))
+            and (preco_global|float) < preco_original
+        ) %}
+
+        {% set tem_desconto = (
+            preco_atual < preco_original
+            and preco_original > 0
+        ) %}
+
+        <div class="detalhe-area-preco">
+
+            {% if tem_desconto %}
+
+                {% if promocao_global_aplicada %}
+
+                    <span class="etiqueta-sale">
+                        SALE
+                    </span>
+
+                {% else %}
+
+                    {% set desconto = (
+                        (1 - preco_atual / preco_original) * 100
+                    )|round|int %}
+
+                    <span class="etiqueta-sale">
+                        -{{ desconto }}%
+                    </span>
+
+                {% endif %}
+
+                <s class="preco-antigo">
+                    R$ {{ '%.2f'|format(preco_original)|replace('.', ',') }}
+                </s>
+
+            {% endif %}
+
+            <strong
+                class="detalhe-preco"
+                id="preco-produto"
+                data-base="{{ '%.2f'|format(preco_atual) }}"
+            >
+                R$ {{ '%.2f'|format(preco_atual)|replace('.', ',') }}
+            </strong>
+
+        </div>
+
+
+        <!-- Estoque -->
+        <p class="estoque-detalhe">
+
+            {% if produto['estoque']|int > 0 %}
+
+                {{ produto['estoque'] }} unidade(s) disponível(is)
+
+            {% else %}
+
+                Produto esgotado
+
+            {% endif %}
+
+        </p>
+
+
+        <!-- Personalização e carrinho -->
+        {% if produto['estoque']|int > 0 %}
+
+            <form
+                method="post"
+                action="{{ url_for('adicionar_carrinho', id_produto=produto['id_produto']) }}"
+                id="form-personalizacao"
+            >
+
+                <label for="quantidade-produto">
+                    Quantidade
+                </label>
+
+                <input
+                    id="quantidade-produto"
+                    type="number"
+                    name="quantidade"
+                    value="1"
+                    min="1"
+                    max="{{ produto['estoque'] }}"
+                    required
+                >
+
+
+                <!-- Grupos de opções -->
+                {% for g, opcoes in grupos %}
+
+                    <fieldset
+                        class="grupo-personalizacao"
+                        data-tipo="{{ g['tipo'] }}"
+                        data-obrigatorio="{{ 1 if g['obrigatorio'] else 0 }}"
+                        data-nome="{{ g['nome'] }}"
+                    >
+
+                        <legend>
+
+                            {{ g['nome'] }}
+
+                            {% if g['obrigatorio'] %}
+                                <span aria-label="obrigatório">*</span>
+                            {% endif %}
+
+                        </legend>
+
+
+                        {% for o in opcoes %}
+
+                            <label class="opcao-cliente">
+
+                                <input
+                                    type="{{ 'radio' if g['tipo'] == 'unica' else 'checkbox' }}"
+                                    name="opcao_{{ g['id'] }}"
+                                    value="{{ o['id'] }}"
+                                    data-preco="{{ o['preco'] }}"
+                                    {% if g['obrigatorio'] and g['tipo'] == 'unica' and loop.first %}
+                                        required
+                                    {% endif %}
+                                >
+
+                                <span>
+                                    {{ o['nome'] }}
+                                </span>
+
+                                <small>
+
+                                    {% if o['preco']|float > 0 %}
+
+                                        + R$ {{ '%.2f'|format(o['preco']|float)|replace('.', ',') }}
+
+                                    {% else %}
+
+                                        Sem custo adicional
+
+                                    {% endif %}
+
+                                </small>
+
+                            </label>
+
+                        {% endfor %}
+
+                    </fieldset>
+
+                {% endfor %}
+
+
+                <!-- Total dinâmico -->
+                <p class="total-personalizado">
+
+                    Total unitário:
+
+                    <strong id="preco-dinamico">
+                        R$ {{ '%.2f'|format(preco_atual)|replace('.', ',') }}
+                    </strong>
+
+                </p>
+
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+
+                <button
+                    class="btn btn-principal"
+                    type="submit"
+                    id="btn-adicionar-carrinho"
+                >
+                    Adicionar ao carrinho
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </div>
+
+</main>
+
+
+<!-- Scripts da página -->
+<script>
+(function () {
+
+    /* Galeria de imagens */
+
+    const imagemPrincipal = document.getElementById('imagem-principal');
+
+    const miniaturas = document.querySelectorAll('.miniatura-galeria');
+
+    miniaturas.forEach(function (botao) {
+
+        botao.addEventListener('click', function (evento) {
+
+            evento.preventDefault();
+
+            if (!imagemPrincipal) {
+                return;
+            }
+
+            const novaImagem = this.dataset.src;
+
+            if (!novaImagem) {
+                return;
+            }
+
+            imagemPrincipal.src = novaImagem;
+
+            miniaturas.forEach(function (miniatura) {
+                miniatura.classList.remove('ativa');
+            });
+
+            this.classList.add('ativa');
+
+        });
+
+    });
+
+
+    /* Preço dinâmico */
+
+    const form = document.getElementById('form-personalizacao');
+
+    const baseEl = document.getElementById('preco-produto');
+
+    const output = document.getElementById('preco-dinamico');
+
+    if (!form || !baseEl || !output) {
+        return;
+    }
+
+    const base = Number(baseEl.dataset.base || 0);
+
+    const inputs = Array.from(
+        form.querySelectorAll('.grupo-personalizacao input')
+    );
+
+
+    function atualizarPreco() {
+
+        let adicional = 0;
+
+        inputs.forEach(function (input) {
+
+            if (input.checked) {
+                adicional += Number(input.dataset.preco || 0);
+            }
+
+        });
+
+        const total = base + adicional;
+
+        output.textContent = 'R$ ' + total.toFixed(2).replace('.', ',');
+
+    }
+
+
+    inputs.forEach(function (input) {
+
+        input.addEventListener('change', atualizarPreco);
+
+    });
+
+
+    /* Validação dos grupos obrigatórios */
+
+    form.addEventListener('submit', function (evento) {
+
+        const grupos = form.querySelectorAll('.grupo-personalizacao');
+
+        for (const grupo of grupos) {
+
+            if (grupo.dataset.obrigatorio !== '1') {
+                continue;
+            }
+
+            const opcoes = grupo.querySelectorAll('input');
+
+            const selecionada = Array.from(opcoes).some(function (input) {
+                return input.checked;
+            });
+
+            if (!selecionada) {
+
+                evento.preventDefault();
+
+                alert(
+                    'Selecione uma opção em: ' + grupo.dataset.nome
+                );
+
+                grupo.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+
+                return;
+
+            }
+
+        }
+
+    });
+
+})();
+</script>
+
+{% endblock %}

@@ -1,7 +1,9 @@
-
 import os
 import sqlite3
-from datetime import datetime, timedelta
+import math
+
+from datetime import datetime, timedelta, date
+from zoneinfo import ZoneInfo
 
 
 # ============================================================
@@ -42,8 +44,7 @@ def _colunas_tabela(conn, tabela):
 
 
 def _validar_dados_cliente(dados):
-    """Valida os campos obrigatórios do cliente."""
-
+    """Valida os dados pessoais e o endereço completo de entrega."""
     campos = (
         "nome_cliente",
         "telefone",
@@ -51,53 +52,32 @@ def _validar_dados_cliente(dados):
         "cep",
         "endereco",
     )
-
     for campo in campos:
         valor = dados.get(campo)
-
         if valor is None or not str(valor).strip():
             nome_campo = campo.replace("_", " ")
-            raise ValueError(
-                f"O campo {nome_campo} é obrigatório."
-            )
+            raise ValueError(f"O campo {nome_campo} é obrigatório.")
 
 
 def _normalizar_itens(itens):
-    """
-    Valida e agrupa produtos repetidos.
-
-    Formato:
-        [(id_produto, quantidade), ...]
-    """
-
+    """Valida itens mantendo variações e personalizações distintas."""
     if not itens:
         return []
-
-    itens_agrupados = {}
-
+    agrupados = {}
     for item in itens:
-        if not isinstance(item, (tuple, list)) or len(item) != 2:
+        if not isinstance(item, (tuple, list)) or len(item) not in (2, 4):
             raise ValueError("Um item do carrinho é inválido.")
-
         try:
-            id_produto = int(item[0])
-            quantidade = int(item[1])
+            produto_id = int(item[0]); quantidade = int(item[1])
+            adicional = round(float(item[2]), 2) if len(item) == 4 else 0.0
         except (TypeError, ValueError):
-            raise ValueError("Produto ou quantidade inválidos.")
-
-        if id_produto <= 0:
-            raise ValueError("O produto informado é inválido.")
-
-        if quantidade <= 0:
-            raise ValueError(
-                "A quantidade precisa ser maior que zero."
-            )
-
-        itens_agrupados[id_produto] = (
-            itens_agrupados.get(id_produto, 0) + quantidade
-        )
-
-    return list(itens_agrupados.items())
+            raise ValueError("Produto, quantidade ou adicional inválido.")
+        personalizacao = str(item[3]) if len(item) == 4 else "[]"
+        if produto_id <= 0 or quantidade <= 0 or adicional < 0:
+            raise ValueError("Produto, quantidade ou adicional inválido.")
+        chave = (produto_id, adicional, personalizacao)
+        agrupados[chave] = agrupados.get(chave, 0) + quantidade
+    return [(pid, qtd, extra, custom) for (pid, extra, custom), qtd in agrupados.items()]
 
 
 # ============================================================
@@ -125,6 +105,10 @@ def garantir_colunas_item_combo():
         if "combo_nome" not in colunas:
             conn.execute(
                 "ALTER TABLE itens_pedidos ADD COLUMN combo_nome TEXT"
+            )
+        if "personalizacao" not in colunas:
+            conn.execute(
+                "ALTER TABLE itens_pedidos ADD COLUMN personalizacao TEXT"
             )
 
         conn.commit()
@@ -160,6 +144,11 @@ def garantir_colunas_pagamento():
                 ADD COLUMN status_pagamento TEXT
                 NOT NULL DEFAULT 'aguardando_pagamento'
             """,
+            "forma_pagamento": """
+                ALTER TABLE pedido
+                ADD COLUMN forma_pagamento TEXT
+                 NOT NULL DEFAULT 'pix'
+            """,
             "pix_txid": """
                 ALTER TABLE pedido
                 ADD COLUMN pix_txid TEXT
@@ -179,6 +168,20 @@ def garantir_colunas_pagamento():
             "valor_frete": """
                 ALTER TABLE pedido
                 ADD COLUMN valor_frete REAL NOT NULL DEFAULT 0
+            """,
+            "nome_entrega": "ALTER TABLE pedido ADD COLUMN nome_entrega TEXT",
+            "telefone_entrega": "ALTER TABLE pedido ADD COLUMN telefone_entrega TEXT",
+            "endereco_entrega": "ALTER TABLE pedido ADD COLUMN endereco_entrega TEXT",
+            "cep_entrega": "ALTER TABLE pedido ADD COLUMN cep_entrega TEXT",
+            "email_entrega": "ALTER TABLE pedido ADD COLUMN email_entrega TEXT",
+                        "comprovante_pagamento": """
+                ALTER TABLE pedido
+                ADD COLUMN comprovante_pagamento TEXT
+            """,
+
+            "comprovante_enviado_em": """
+                ALTER TABLE pedido
+                ADD COLUMN comprovante_enviado_em TEXT
             """,
         }
 
@@ -211,27 +214,35 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
     Cria o pedido, atualiza os dados do cliente, registra os itens
     e desconta o estoque dentro de uma única transação.
 
-    Parâmetros:
-        dados: nome_cliente, telefone, cpf, cep e endereco.
-        itens: lista de (id_produto, quantidade).
-        combos: lista opcional de (id_combo, quantidade).
-        valor_frete: frete somado ao total do pedido.
-
-    Retorna:
-        ID do pedido criado.
-
-    O pedido começa aguardando pagamento, desde que a migração
-    de pagamento tenha sido executada.
+    Quando o frete estiver desativado, o valor será sempre zero.
     """
 
     if not isinstance(dados, dict):
         raise ValueError("Os dados do cliente são inválidos.")
 
+    import banco
+
+    # Verifica a configuração de frete da loja.
+    config = banco.obter_config()
+
+    frete_ativo = (
+        str(config.get("frete_ativo", "0")) == "1"
+    )
+
+    # Normaliza o valor do frete.
     try:
-        valor_frete = round(max(float(valor_frete or 0), 0.0), 2)
+        valor_frete = round(
+            max(float(valor_frete or 0), 0.0),
+            2
+        )
     except (TypeError, ValueError):
         valor_frete = 0.0
 
+    # Frete desativado: nunca cobrar.
+    if not frete_ativo:
+        valor_frete = 0.0
+
+    # CEP e endereço são obrigatórios mesmo com frete grátis.
     _validar_dados_cliente(dados)
 
     itens_normalizados = _normalizar_itens(itens)
@@ -241,6 +252,7 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
         raise ValueError("O carrinho está vazio.")
 
     garantir_colunas_item_combo()
+    garantir_colunas_pagamento()
 
     conn = _conectar()
 
@@ -251,6 +263,120 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
         colunas_clientes = _colunas_tabela(conn, T_CLIENTES)
         colunas_pedidos = _colunas_tabela(conn, T_PEDIDOS)
         colunas_itens = _colunas_tabela(conn, T_ITENS)
+
+        # ----------------------------------------------------
+        # CONSULTAR PROMOÇÃO GERAL UMA ÚNICA VEZ
+        # ----------------------------------------------------
+
+        promo_geral = None
+        produtos_excluidos = set()
+        categorias_excluidas = set()
+        promocao_geral_valida = False
+
+        try:
+            promo_geral = conn.execute("""
+                SELECT percentual, inicio, fim, ativo
+                FROM promocao_geral
+                WHERE id = 1
+            """).fetchone()
+
+            excluidos = conn.execute("""
+                SELECT produto_id
+                FROM produtos_excluidos_promocao
+            """).fetchall()
+
+            produtos_excluidos = {
+                int(row["produto_id"])
+                for row in excluidos
+            }
+
+            # Categorias excluídas da promoção geral.
+            categorias = conn.execute("""
+                SELECT categoria_id
+                FROM categorias_excluidas_promocao
+            """).fetchall()
+
+            categorias_excluidas = {
+                int(row["categoria_id"])
+                for row in categorias
+            }
+
+        except sqlite3.OperationalError:
+            promo_geral = None
+            produtos_excluidos = set()
+            categorias_excluidas = set()
+        if promo_geral and promo_geral["ativo"] == 1:
+            try:
+                percentual_geral = float(
+                    promo_geral["percentual"]
+                )
+
+                agora = datetime.now(
+                    ZoneInfo("America/Sao_Paulo")
+                ).replace(tzinfo=None)
+
+                def converter_data_promocao(
+                    valor,
+                    data_final=False
+                ):
+                    if not valor:
+                        return None
+
+                    valor = str(valor).strip()
+
+                    if len(valor) == 10:
+                        horario = (
+                            "T23:59:59"
+                            if data_final
+                            else "T00:00:00"
+                        )
+                        valor += horario
+
+                    data_convertida = datetime.fromisoformat(valor)
+
+                    if data_convertida.tzinfo is not None:
+                        data_convertida = (
+                            data_convertida
+                            .astimezone(
+                                ZoneInfo("America/Sao_Paulo")
+                            )
+                            .replace(tzinfo=None)
+                        )
+
+                    return data_convertida
+
+                inicio_promo = converter_data_promocao(
+                    promo_geral["inicio"]
+                )
+
+                fim_promo = converter_data_promocao(
+                    promo_geral["fim"],
+                    data_final=True
+                )
+
+                promocao_geral_valida = (
+                    math.isfinite(percentual_geral)
+                    and 0 < percentual_geral < 100
+                    and (
+                        inicio_promo is None
+                        or agora >= inicio_promo
+                    )
+                    and (
+                        fim_promo is None
+                        or agora <= fim_promo
+                    )
+                )
+
+            except (
+                TypeError,
+                ValueError,
+                OverflowError
+            ):
+                promocao_geral_valida = False
+
+        # ----------------------------------------------------
+        # VALIDAR ESTRUTURA DAS TABELAS
+        # ----------------------------------------------------
 
         obrigatorias_produtos = {
             "id_produto",
@@ -310,8 +436,8 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
         cpf = str(dados["cpf"]).strip()
         nome_cliente = str(dados["nome_cliente"]).strip()
         telefone = str(dados["telefone"]).strip()
-        cep = str(dados["cep"]).strip()
-        endereco = str(dados["endereco"]).strip()
+        cep = str(dados.get("cep") or "").strip()
+        endereco = str(dados.get("endereco") or "").strip()
 
         cliente = conn.execute("""
             SELECT id_cliente
@@ -363,12 +489,15 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
 
         linhas_pedido = []
         total = 0.0
-
-        # Soma toda a quantidade necessária de cada produto,
-        # incluindo produtos individuais e produtos de combos.
         reservado = {}
 
-        for id_produto, quantidade in itens_normalizados:
+        for (
+            id_produto,
+            quantidade,
+            adicional,
+            personalizacao
+        ) in itens_normalizados:
+
             produto = conn.execute("""
                 SELECT *
                 FROM produtos
@@ -398,23 +527,79 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                     f"Disponível: {estoque or 0}."
                 )
 
-            preco = float(produto["preco"])
+            # Calcula preço final do produto.
+            preco_normal = float(produto["preco"])
 
-            if preco < 0:
+            if (
+                not math.isfinite(preco_normal)
+                or preco_normal < 0
+            ):
                 raise ValueError(
                     f'O preço do produto "{produto["nome_produto"]}" '
                     "é inválido."
                 )
 
-            if "preco_promocional" in colunas_produtos:
-                preco_promocional = produto["preco_promocional"]
+            precos_validos = [preco_normal]
 
-                if (
-                    preco_promocional is not None
-                    and float(preco_promocional) > 0
-                    and float(preco_promocional) < preco
-                ):
-                    preco = float(preco_promocional)
+            # Promoção individual.
+            if "preco_promocional" in colunas_produtos:
+                preco_individual = produto["preco_promocional"]
+
+                if preco_individual is not None:
+                    try:
+                        preco_individual = float(preco_individual)
+
+                        if (
+                            math.isfinite(preco_individual)
+                            and 0 < preco_individual < preco_normal
+                        ):
+                            precos_validos.append(
+                                preco_individual
+                            )
+
+                    except (TypeError, ValueError):
+                        pass
+
+            # Promoção geral.
+            id_atual = int(produto["id_produto"])
+
+            produto_ativo = (
+                "ativo" in colunas_produtos
+                and produto["ativo"] == 1
+            )
+
+            produto_excluido = (
+                id_atual in produtos_excluidos
+            )
+
+            # Verifica a categoria do produto.
+            categoria_id = produto["categoria_id"]
+
+            categoria_excluida = (
+                categoria_id is not None
+                and int(categoria_id) in categorias_excluidas
+            )
+
+            if (
+                promocao_geral_valida
+                and produto_ativo
+                and not produto_excluido
+                and not categoria_excluida
+            ):
+                preco_geral = round(
+                    preco_normal * (
+                        1 - percentual_geral / 100
+                    ),
+                    2
+                )
+
+                if 0 < preco_geral < preco_normal:
+                    precos_validos.append(preco_geral)
+
+            preco = round(min(precos_validos), 2)
+
+            # Adicionais das opções não recebem desconto.
+            preco = round(preco + adicional, 2)
 
             subtotal = round(preco * quantidade, 2)
             total += subtotal
@@ -429,6 +614,7 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                 "quantidade": quantidade,
                 "preco_unitario": preco,
                 "subtotal": subtotal,
+                "personalizacao": personalizacao,
             })
 
         # ----------------------------------------------------
@@ -436,17 +622,23 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
         # ----------------------------------------------------
 
         for item_combo in combos:
+
             if (
                 not isinstance(item_combo, (tuple, list))
                 or len(item_combo) != 2
             ):
-                raise ValueError("Um combo do carrinho é inválido.")
+                raise ValueError(
+                    "Um combo do carrinho é inválido."
+                )
 
             try:
                 id_combo = int(item_combo[0])
                 qtd_combo = int(item_combo[1])
+
             except (TypeError, ValueError):
-                raise ValueError("Combo ou quantidade inválidos.")
+                raise ValueError(
+                    "Combo ou quantidade inválidos."
+                )
 
             if id_combo <= 0 or qtd_combo <= 0:
                 raise ValueError(
@@ -486,8 +678,20 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
 
             preco_combo = float(combo["preco"])
 
-            if preco_combo < 0:
-                raise ValueError("O preço de um combo é inválido.")
+            if (
+                not math.isfinite(preco_combo)
+                or preco_combo < 0
+            ):
+                raise ValueError(
+                    "O preço de um combo é inválido."
+                )
+
+            subtotal_combo = round(
+                preco_combo * qtd_combo,
+                2
+            )
+
+            total = round(total + subtotal_combo, 2)
 
             fator = (
                 preco_combo / valor_separado
@@ -496,6 +700,7 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
             )
 
             for componente in componentes:
+
                 if componente["ativo"] != 1:
                     raise ValueError(
                         f'O produto "{componente["nome_produto"]}" '
@@ -532,19 +737,25 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                     "quantidade": necessario,
                     "preco_unitario": preco_item,
                     "subtotal": round(
-                        preco_item * necessario, 2
+                        preco_item * necessario,
+                        2
                     ),
                     "combo_id": id_combo,
                     "combo_nome": combo["nome"],
                 })
 
-            total += preco_combo * qtd_combo
+        # ----------------------------------------------------
+        # 4. SOMAR FRETE E VALIDAR ESTOQUE
+        # ----------------------------------------------------
+
+        # Proteção adicional: frete desativado nunca é cobrado.
+        if not frete_ativo:
+            valor_frete = 0.0
 
         total = round(total + valor_frete, 2)
 
-        # Verificação final: soma todas as quantidades por produto
-        # e compara com o estoque disponível.
         for id_produto, quantidade_total in reservado.items():
+
             produto = conn.execute("""
                 SELECT nome_produto, estoque
                 FROM produtos
@@ -560,6 +771,7 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                     produto["nome_produto"]
                     if produto else str(id_produto)
                 )
+
                 disponivel = (
                     produto["estoque"] or 0
                     if produto else 0
@@ -571,8 +783,16 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                 )
 
         # ----------------------------------------------------
-        # 4. CRIAR O PEDIDO
+        # 5. CRIAR O PEDIDO
         # ----------------------------------------------------
+        forma_pagamento = str(
+            dados.get("forma_pagamento", "pix")
+        ).strip().lower()
+
+        if forma_pagamento not in ("pix", "whatsapp"):
+            raise ValueError(
+                "Forma de pagamento inválida."
+            )
 
         colunas_pedido = [
             "cliente_id",
@@ -588,6 +808,10 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
             total,
         ]
 
+        if "forma_pagamento" in colunas_pedidos:
+            colunas_pedido.append("forma_pagamento")
+            valores_pedido.append(forma_pagamento)
+
         if "status_pagamento" in colunas_pedidos:
             colunas_pedido.append("status_pagamento")
             valores_pedido.append("aguardando_pagamento")
@@ -596,7 +820,24 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
             colunas_pedido.append("valor_frete")
             valores_pedido.append(valor_frete)
 
-        placeholders = ", ".join("?" for _ in colunas_pedido)
+        # Snapshot do endereço: alterações futuras no cadastro do cliente
+        # não modificam os dados de entrega deste pedido já realizado.
+        dados_entrega = {
+            "nome_entrega": nome_cliente,
+            "telefone_entrega": telefone,
+            "endereco_entrega": endereco,
+            "cep_entrega": cep,
+            "email_entrega": str(dados.get("email") or "").strip().lower(),
+        }
+        for coluna, valor in dados_entrega.items():
+            if coluna in colunas_pedidos:
+                colunas_pedido.append(coluna)
+                valores_pedido.append(valor)
+
+        placeholders = ", ".join(
+            "?" for _ in colunas_pedido
+        )
+
         nomes_colunas = ", ".join(colunas_pedido)
 
         cursor_pedido = conn.execute(
@@ -610,16 +851,18 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
         id_pedido = cursor_pedido.lastrowid
 
         # ----------------------------------------------------
-        # 5. REGISTRAR OS ITENS DO PEDIDO
+        # 6. REGISTRAR OS ITENS DO PEDIDO
         # ----------------------------------------------------
 
         for item in linhas_pedido:
+
             colunas_item = [
                 "pedido_id",
                 "produto_id",
                 "quantidade",
                 "preco_unitario",
             ]
+
             valores_item = [
                 id_pedido,
                 item["id_produto"],
@@ -639,19 +882,30 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
                 colunas_item.append("combo_nome")
                 valores_item.append(item.get("combo_nome"))
 
+            if "personalizacao" in colunas_itens:
+                colunas_item.append("personalizacao")
+                valores_item.append(
+                    item.get("personalizacao", "[]")
+                )
+
             conn.execute(
                 f"""
-                INSERT INTO itens_pedidos ({", ".join(colunas_item)})
-                VALUES ({", ".join("?" for _ in colunas_item)})
+                INSERT INTO itens_pedidos (
+                    {", ".join(colunas_item)}
+                )
+                VALUES (
+                    {", ".join("?" for _ in colunas_item)}
+                )
                 """,
                 valores_item,
             )
 
         # ----------------------------------------------------
-        # 6. DESCONTAR ESTOQUE UMA VEZ POR PRODUTO
+        # 7. DESCONTAR ESTOQUE
         # ----------------------------------------------------
 
         for id_produto, quantidade_total in reservado.items():
+
             cursor_estoque = conn.execute("""
                 UPDATE produtos
                 SET estoque = estoque - ?
@@ -678,7 +932,6 @@ def finalizar_compra(dados, itens, combos=None, valor_frete=0.0):
 
     finally:
         conn.close()
-
 
 # ============================================================
 # LISTAR PEDIDOS DE UM CLIENTE
@@ -1124,6 +1377,7 @@ def buscar_pedido_pagamento(id_pedido):
                 valor_total,
                 status,
                 status_pagamento,
+                forma_pagamento,
                 pix_txid,
                 pix_copia_cola,
                 pagamento_confirmado_em,
@@ -1328,7 +1582,11 @@ STATUS_AGUARDANDO = "Aguardando confirmação"
 
 
 def informar_pagamento(id_pedido):
-    """O cliente avisa que pagou. Só vale para pedidos Pendentes."""
+    """
+    O cliente informa que realizou o pagamento.
+    Só permite alterar pedidos com status Pendente.
+    """
+
     conn = _conectar()
 
     try:
@@ -1336,51 +1594,277 @@ def informar_pagamento(id_pedido):
             """
             UPDATE pedido
             SET status = ?
-            WHERE id_pedido = ? AND status = 'Pendente'
+            WHERE id_pedido = ?
+              AND status = 'Pendente'
             """,
-            (STATUS_AGUARDANDO, id_pedido),
+            (
+                STATUS_AGUARDANDO,
+                id_pedido
+            )
         )
+
         conn.commit()
+
         return cursor.rowcount > 0
+
+    except Exception:
+        conn.rollback()
+        raise
 
     finally:
         conn.close()
 
+ # ============================================================
+# COMPROVANTE DE PAGAMENTO PIX
+# ============================================================
 
-def confirmar_pagamento_admin(id_pedido):
+def registrar_comprovante_pagamento(id_pedido, nome_arquivo):
     """
-    O administrador confirma o recebimento (depois de conferir o extrato).
-    Retorna True se mudou o pedido para Pago.
+    Registra ou substitui o comprovante enviado pelo cliente.
+    O pedido passa para Aguardando confirmação.
     """
+
+    if not nome_arquivo:
+        raise ValueError("Arquivo do comprovante inválido.")
+
+    garantir_colunas_pagamento()
+
     conn = _conectar()
 
     try:
-        colunas = _colunas_tabela(conn, T_PEDIDOS)
-        agora = datetime.now().isoformat(timespec="seconds")
+        conn.execute("BEGIN IMMEDIATE")
 
-        extras = ""
-        parametros = ["Pago"]
-
-        if "status_pagamento" in colunas:
-            extras += ", status_pagamento = 'pago'"
-        if "pagamento_confirmado_em" in colunas:
-            extras += ", pagamento_confirmado_em = ?"
-            parametros.append(agora)
-
-        parametros.append(id_pedido)
-
-        cursor = conn.execute(
-            f"""
-            UPDATE pedido
-            SET status = ?{extras}
+        pedido = conn.execute("""
+            SELECT id_pedido, status
+            FROM pedido
             WHERE id_pedido = ?
-              AND status IN ('Pendente', '{STATUS_AGUARDANDO}')
-            """,
-            parametros,
-        )
+        """, (id_pedido,)).fetchone()
+
+        if pedido is None:
+            raise ValueError("Pedido não encontrado.")
+
+        if pedido["status"] == "Pago":
+            raise ValueError("Este pedido já foi pago.")
+
+        if pedido["status"] not in (
+            "Pendente",
+            STATUS_AGUARDANDO
+        ):
+            raise ValueError(
+                "Este pedido não está aguardando pagamento."
+            )
+
+        agora = datetime.now(
+            ZoneInfo("America/Sao_Paulo")
+        ).isoformat(timespec="seconds")
+
+        cursor = conn.execute("""
+            UPDATE pedido
+            SET comprovante_pagamento = ?,
+                comprovante_enviado_em = ?,
+                status = ?
+            WHERE id_pedido = ?
+              AND status IN (?, ?)
+        """, (
+            nome_arquivo,
+            agora,
+            STATUS_AGUARDANDO,
+            id_pedido,
+            "Pendente",
+            STATUS_AGUARDANDO
+        ))
+
+        if cursor.rowcount != 1:
+            raise ValueError(
+                "Não foi possível registrar o comprovante."
+            )
+
         conn.commit()
-        return cursor.rowcount > 0
+        return True
+
+    except Exception:
+        conn.rollback()
+        raise
 
     finally:
         conn.close()
 
+
+def buscar_comprovante_pagamento(id_pedido):
+    """Busca os dados do comprovante de um pedido."""
+
+    garantir_colunas_pagamento()
+
+    conn = _conectar()
+
+    try:
+        return conn.execute("""
+            SELECT
+                id_pedido,
+                comprovante_pagamento,
+                comprovante_enviado_em,
+                status
+            FROM pedido
+            WHERE id_pedido = ?
+        """, (id_pedido,)).fetchone()
+
+    finally:
+        conn.close()
+
+
+def rejeitar_comprovante_pagamento(id_pedido):
+    """
+    Rejeita o comprovante e permite que o cliente envie outro.
+
+    Retorna o nome do arquivo anterior para que a rota
+    administrativa possa apagá-lo depois da atualização.
+    """
+
+    garantir_colunas_pagamento()
+
+    conn = _conectar()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        pedido = conn.execute("""
+            SELECT
+                comprovante_pagamento,
+                status
+            FROM pedido
+            WHERE id_pedido = ?
+        """, (id_pedido,)).fetchone()
+
+        if pedido is None:
+            raise ValueError("Pedido não encontrado.")
+
+        if pedido["status"] != STATUS_AGUARDANDO:
+            raise ValueError(
+                "Este pedido não está aguardando confirmação."
+            )
+
+        if not pedido["comprovante_pagamento"]:
+            raise ValueError(
+                "Este pedido não possui comprovante enviado."
+            )
+
+        arquivo_anterior = pedido["comprovante_pagamento"]
+
+        conn.execute("""
+            UPDATE pedido
+            SET comprovante_pagamento = NULL,
+                comprovante_enviado_em = NULL,
+                status = 'Pendente'
+            WHERE id_pedido = ?
+              AND status = ?
+        """, (
+            id_pedido,
+            STATUS_AGUARDANDO
+        ))
+
+        conn.commit()
+
+        return arquivo_anterior
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# ============================================================
+# CONFIRMAR PAGAMENTO COM COMPROVANTE
+# ============================================================
+
+
+def confirmar_pagamento_admin(
+    id_pedido,
+    permitir_sem_comprovante=False
+):
+    """
+    Confirma o pagamento após a conferência do extrato bancário.
+
+    No modo de envio pelo site, exige comprovante registrado.
+    No modo WhatsApp, permite confirmação sem arquivo no site.
+    """
+
+    garantir_colunas_pagamento()
+
+    conn = _conectar()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        pedido = conn.execute("""
+            SELECT
+                status,
+                comprovante_pagamento
+            FROM pedido
+            WHERE id_pedido = ?
+        """, (id_pedido,)).fetchone()
+
+        if pedido is None:
+            raise ValueError("Pedido não encontrado.")
+
+        if pedido["status"] == "Pago":
+            conn.commit()
+            return False
+
+        status_atual = pedido["status"]
+        comprovante = pedido["comprovante_pagamento"]
+
+        if permitir_sem_comprovante:
+
+            if status_atual not in (
+                "Pendente",
+                STATUS_AGUARDANDO
+            ):
+                raise ValueError(
+                    "O pedido não está aguardando pagamento."
+                )
+
+        else:
+
+            if status_atual != STATUS_AGUARDANDO:
+                raise ValueError(
+                    "O pedido não está aguardando confirmação."
+                )
+
+            if not comprovante:
+                raise ValueError(
+                    "Não é possível confirmar sem um comprovante."
+                )
+
+        agora = datetime.now(
+            ZoneInfo("America/Sao_Paulo")
+        ).isoformat(timespec="seconds")
+
+        cursor = conn.execute("""
+            UPDATE pedido
+            SET status = 'Pago',
+                status_pagamento = 'pago',
+                pagamento_confirmado_em = ?
+            WHERE id_pedido = ?
+              AND status = ?
+        """, (
+            agora,
+            id_pedido,
+            status_atual
+        ))
+
+        if cursor.rowcount != 1:
+            raise ValueError(
+                "Não foi possível confirmar o pagamento."
+            )
+
+        conn.commit()
+        return True
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()

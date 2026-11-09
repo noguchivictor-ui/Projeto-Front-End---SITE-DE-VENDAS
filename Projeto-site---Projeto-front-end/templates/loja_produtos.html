@@ -12,6 +12,15 @@
     </div>
 </div>
 
+<form method="get" class="filtros-vitrine">
+  <input type="hidden" name="q" value="{{ request.args.get('q','') }}">
+  {% if request.args.get('categoria_id') %}<input type="hidden" name="categoria_id" value="{{ request.args.get('categoria_id') }}">{% endif %}
+  <label>Preço mínimo <input type="number" name="preco_min" min="0" step="0.01" value="{{ preco_min }}"></label>
+  <label>Preço máximo <input type="number" name="preco_max" min="0" step="0.01" value="{{ preco_max }}"></label>
+  <label>Ordenar por <select name="ordenar"><option value="recentes" {% if ordenacao=='recentes' %}selected{% endif %}>Lançamentos</option><option value="preco_menor" {% if ordenacao=='preco_menor' %}selected{% endif %}>Menor preço</option><option value="preco_maior" {% if ordenacao=='preco_maior' %}selected{% endif %}>Maior preço</option><option value="popularidade" {% if ordenacao=='popularidade' %}selected{% endif %}>Popularidade</option></select></label>
+  <button class="btn btn-principal">Aplicar filtros</button>
+</form>
+
 {% if combos %}
     <h2 class="titulo-grupo">Combos</h2>
     <div class="grade grupo">

@@ -25,48 +25,37 @@
 
             <div class="linha-icone" aria-hidden="true">
                 {% if item.produto['imagem'] %}
-                    <img src="{{ url_for('static', filename='imagens/' ~ item.produto['imagem']) }}" alt="">
+                <img src="{{ url_for('static', filename='imagens/' ~ item.produto['imagem']) }}" alt="">
                 {% else %}
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
+                    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+                </svg>
                 {% endif %}
             </div>
 
             <div class="linha-info">
                 <h3>{{ item.produto['nome_produto'] }}</h3>
 
-                <p>
-                    R$ {{ "%.2f"|format(item.produto['preco']) }} cada
-                </p>
+                <p>R$ {{ "%.2f"|format(item.preco_unitario) }} cada</p>
+                {% if item.opcoes %}<ul class="combo-itens">{% for op in item.opcoes %}<li>{{ op['grupo_nome'] }}: {{
+                        op['nome'] }}{% if op['preco']|float > 0 %} (+ R$ {{ '%.2f'|format(op['preco']) }}){% endif %}
+                    </li>{% endfor %}</ul>{% endif %}
             </div>
 
-            <form
-                action="{{ url_for(
-                    'alterar_quantidade_carrinho',
-                    id_produto=item.produto['id_produto']
-                ) }}"
-                method="POST"
-                class="linha-qtd"
-            >
-                <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
+            <form action="{{ url_for(
+    'alterar_quantidade_carrinho',
+    indice_carrinho=item.indice_carrinho
+) }}" method="POST" class="linha-qtd">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <label for="q-{{ item.produto['id_produto'] }}">
                     Quantidade
                 </label>
 
-                <input
-                    type="number"
-                    id="q-{{ item.produto['id_produto'] }}"
-                    name="quantidade"
-                    value="{{ item.quantidade }}"
-                    min="1"
-                    max="{{ item.produto['estoque'] }}"
-                    required
-                    onchange="this.form.requestSubmit()"
-                >
+                <input type="number" id="q-{{ item.indice_carrinho }}" name="quantidade" value="{{ item.quantidade }}"
+                    min="1" max="{{ item.produto['estoque'] }}" required onchange="this.form.requestSubmit()">
 
             </form>
 
@@ -74,23 +63,13 @@
                 R$ {{ "%.2f"|format(item.subtotal) }}
             </strong>
 
-            <form
-                action="{{ url_for(
-                    'remover_carrinho',
-                    id_produto=item.produto['id_produto']
-                ) }}"
-                method="POST"
-            >
-                <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                <button
-                    type="submit"
-                    class="btn btn-texto-perigo btn-pequeno"
-                    aria-label="Remover {{ item.produto['nome_produto'] }}"
-                >
+            <form action="{{ url_for(
+    'remover_carrinho',
+    indice_carrinho=item.indice_carrinho
+) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-texto-perigo btn-pequeno"
+                    aria-label="Remover {{ item.produto['nome_produto'] }}">
                     Remover
                 </button>
 
@@ -106,9 +85,13 @@
 
             <div class="linha-icone" aria-hidden="true">
                 {% if item.combo['imagem'] %}
-                    <img src="{{ url_for('static', filename='imagens/' ~ item.combo['imagem']) }}" alt="">
+                <img src="{{ url_for('static', filename='imagens/' ~ item.combo['imagem']) }}" alt="">
                 {% else %}
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
+                    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+                </svg>
                 {% endif %}
             </div>
 
@@ -121,47 +104,31 @@
 
                 <ul class="combo-itens">
                     {% for i in item.combo['itens'] %}
-                        <li>{{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}</li>
+                    <li>{{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}</li>
                     {% endfor %}
                 </ul>
             </div>
 
-            <form
-                action="{{ url_for('alterar_quantidade_combo', id_combo=item.combo['id_combo']) }}"
-                method="POST"
-                class="linha-qtd"
-            >
+            <form action="{{ url_for('alterar_quantidade_combo', id_combo=item.combo['id_combo']) }}" method="POST"
+                class="linha-qtd">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <label for="qc-{{ item.combo['id_combo'] }}">Quantidade</label>
 
-                <input
-                    type="number"
-                    id="qc-{{ item.combo['id_combo'] }}"
-                    name="quantidade"
-                    value="{{ item.quantidade }}"
-                    min="1"
-                    max="{{ item.combo['max_unidades'] }}"
-                    required
-                    onchange="this.form.requestSubmit()"
-                >
+                <input type="number" id="qc-{{ item.combo['id_combo'] }}" name="quantidade"
+                    value="{{ item.quantidade }}" min="1" max="{{ item.combo['max_unidades'] }}" required
+                    onchange="this.form.requestSubmit()">
             </form>
 
             <strong class="linha-subtotal">
                 R$ {{ "%.2f"|format(item.subtotal) }}
             </strong>
 
-            <form
-                action="{{ url_for('remover_combo_carrinho', id_combo=item.combo['id_combo']) }}"
-                method="POST"
-            >
+            <form action="{{ url_for('remover_combo_carrinho', id_combo=item.combo['id_combo']) }}" method="POST">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                <button
-                    type="submit"
-                    class="btn btn-texto-perigo btn-pequeno"
-                    aria-label="Remover {{ item.combo['nome'] }}"
-                >
+                <button type="submit" class="btn btn-texto-perigo btn-pequeno"
+                    aria-label="Remover {{ item.combo['nome'] }}">
                     Remover
                 </button>
             </form>
@@ -205,27 +172,14 @@
             </strong>
         </div>
 
-        <a
-            href="{{ url_for('checkout') }}"
-            class="btn btn-principal btn-bloco"
-        >
+        <a href="{{ url_for('checkout') }}" class="btn btn-principal btn-bloco">
             Continuar para entrega
         </a>
 
-        <form
-            action="{{ url_for('limpar_carrinho') }}"
-            method="POST"
-        >
-            <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
+        <form action="{{ url_for('limpar_carrinho') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <button
-                type="submit"
-                class="btn btn-texto-perigo btn-bloco"
-            >
+            <button type="submit" class="btn btn-texto-perigo btn-bloco">
                 Esvaziar carrinho
             </button>
 
@@ -243,10 +197,7 @@
 
 
 
-    <a
-        href="{{ url_for('produtos') }}"
-        class="btn btn-principal"
-    >
+    <a href="{{ url_for('produtos') }}" class="btn btn-principal">
         Ver produtos
     </a>
 

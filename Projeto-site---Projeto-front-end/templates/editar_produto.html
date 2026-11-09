@@ -4,138 +4,455 @@
 
 {% block content %}
 
-<div class="titulo-pagina">
-    <h1>Editar Produto</h1>
-    <p>Altere os dados do produto ou escolha uma nova foto.</p>
-</div>
+{% set tem_opcoes_inicial = request.form.get('tem_opcoes', 'sim' if grupos_opcoes else 'nao') %}
 
-<form
-    method="POST"
-    enctype="multipart/form-data"
-    class="formulario-produto"
->
-    <input
-        type="hidden"
-        name="csrf_token"
-        value="{{ csrf_token() }}"
-    >
+<div class="cadastro-container">
+    <div class="cadastro-card">
 
-    <div class="campo-formulario">
-        <label for="nome_produto">Nome do produto:</label>
-        <input
-            type="text"
-            id="nome_produto"
-            name="nome_produto"
-            value="{{ request.form.get('nome_produto', produto['nome_produto']) }}"
-            required
-        >
-    </div>
+        <div class="cadastro-cabecalho">
+            <h2>Editar Produto</h2>
+            <p>Altere os dados do produto e configure suas opções.</p>
+        </div>
 
-    <div class="campo-formulario">
-        <label for="descricao">Descrição:</label>
-        <textarea
-            id="descricao"
-            name="descricao"
-        >{{ request.form.get('descricao', produto['descricao'] or '') }}</textarea>
-    </div>
+        <form method="POST" enctype="multipart/form-data" class="formulario-produto">
 
-    <div class="campo-formulario">
-        <label for="preco">Preço:</label>
-        <input
-            type="number"
-            id="preco"
-            name="preco"
-            value="{{ request.form.get('preco', produto['preco']) }}"
-            step="0.01"
-            min="0"
-            required
-        >
-    </div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <div class="campo-formulario">
-        <label for="estoque">Estoque:</label>
-        <input
-            type="number"
-            id="estoque"
-            name="estoque"
-            value="{{ request.form.get('estoque', produto['estoque']) }}"
-            min="0"
-            required
-        >
-    </div>
+            <!-- NOME -->
+            <div class="campo-formulario">
+                <label for="nome_produto">Nome do produto:</label>
+                <input type="text" id="nome_produto" name="nome_produto"
+                    value="{{ request.form.get('nome_produto', produto['nome_produto']) }}" required>
+            </div>
 
-    <div class="campo-formulario">
-        <label for="categoria_id">Categoria</label>
+            <!-- DESCRIÇÃO -->
+            <div class="campo-formulario">
+                <label for="descricao">Descrição:</label>
+                <textarea id="descricao"
+                    name="descricao">{{ request.form.get('descricao', produto['descricao'] or '') }}</textarea>
+            </div>
 
-        {% set categoria_selecionada = request.form.get('categoria_id') %}
+            <!-- PREÇO -->
+            <div class="campo-formulario">
+                <label for="preco">Preço (R$):</label>
+                <input type="number" id="preco" name="preco" value="{{ request.form.get('preco', produto['preco']) }}"
+                    step="0.01" min="0" required>
+            </div>
 
-        <select id="categoria_id" name="categoria_id">
-            <option
-                value=""
-                {% if categoria_selecionada == ''
-                    or (categoria_selecionada is none and not produto['categoria_id']) %}
-                    selected
+            <!-- ESTOQUE -->
+            <div class="campo-formulario">
+                <label for="estoque">Quantidade em estoque:</label>
+                <input type="number" id="estoque" name="estoque"
+                    value="{{ request.form.get('estoque', produto['estoque']) }}" min="0" required>
+            </div>
+
+            <!-- CATEGORIA -->
+            <div class="campo-formulario">
+                <label for="categoria_id">Categoria</label>
+
+                {% set categoria_selecionada = request.form.get('categoria_id') %}
+
+                <select id="categoria_id" name="categoria_id">
+
+                    <option value="" {% if categoria_selecionada=='' or (categoria_selecionada is none and not
+                        produto['categoria_id']) %} selected {% endif %}>
+                        Sem categoria
+                    </option>
+
+                    {% for categoria in categorias %}
+                    <option value="{{ categoria['id_categoria'] }}" {% if
+                        categoria_selecionada==(categoria['id_categoria'] | string) or ( categoria_selecionada is none
+                        and produto['categoria_id']==categoria['id_categoria'] ) %} selected {% endif %}>
+                        {{ categoria['nome_categoria'] }}
+                    </option>
+                    {% endfor %}
+
+                </select>
+            </div>
+
+
+            <!-- OPÇÕES DO PRODUTO -->
+            <section class="configurar-opcoes">
+
+                <div class="campo-formulario">
+                    <label for="tem-opcoes">
+                        Este produto possui opções?
+                    </label>
+
+                    <select id="tem-opcoes" name="tem_opcoes">
+                        <option value="nao" {% if tem_opcoes_inicial=='nao' %}selected{% endif %}>
+                            Não
+                        </option>
+
+                        <option value="sim" {% if tem_opcoes_inicial=='sim' %}selected{% endif %}>
+                            Sim
+                        </option>
+                    </select>
+                </div>
+
+
+                <div id="area-opcoes" {% if tem_opcoes_inicial !='sim' %}hidden{% endif %}>
+
+                    <section class="builder-opcoes">
+
+                        <div class="builder-opcoes-titulo">
+                            <h3>Opções do produto</h3>
+                            <p>
+                                Configure recheios, coberturas,
+                                toppings e adicionais.
+                            </p>
+                        </div>
+
+                        <div id="grupos-opcoes"></div>
+
+                        <input type="hidden" name="opcoes_json" id="opcoes-json" value="[]">
+
+                        <button type="button" class="btn btn-secondary" id="adicionar-grupo">
+                            + Adicionar grupo
+                        </button>
+
+                    </section>
+
+                </div>
+
+            </section>
+
+
+            <!-- FOTO PRINCIPAL ATUAL -->
+            <div class="galeria-admin-item">
+
+                {% if produto['imagem'] %}
+
+                <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
+
+                <strong>Foto principal atual</strong>
+
+                {% else %}
+
+                <p>Este produto ainda não possui foto principal.</p>
+
                 {% endif %}
-            >
-                Sem categoria
-            </option>
 
-            {% for categoria in categorias %}
-                <option
-                    value="{{ categoria['id_categoria'] }}"
-                    {% if categoria_selecionada == (categoria['id_categoria'] | string)
-                        or (
-                            categoria_selecionada is none
-                            and produto['categoria_id'] == categoria['id_categoria']
-                        ) %}
-                        selected
-                    {% endif %}
+            </div>
+
+
+            <!-- NOVAS FOTOS -->
+            <div class="campo-formulario">
+
+                <label for="imagem">Escolher nova foto:</label>
+
+                <input type="file" id="imagem" name="imagem" accept=".jpg,.jpeg,.png,.webp">
+
+                <small>
+                    Se não escolher outra foto, a atual será mantida.
+                </small>
+
+                <label for="imagens">Fotos adicionais para a galeria:</label>
+
+                <input type="file" id="imagens" name="imagens" accept=".jpg,.jpeg,.png,.webp" multiple>
+
+                <small>
+                    Você pode selecionar várias fotos para a galeria.
+                </small>
+
+            </div>
+
+
+            <!-- BOTÕES -->
+            <div class="produto-acoes">
+
+                <button type="submit" class="btn btn-primary">
+                    Salvar alterações
+                </button>
+
+                <a href="{{ url_for('admin_produtos') }}" class="botao botao-voltar">
+                    Cancelar
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+</div>
+<br>
+
+<!-- GALERIA DE IMAGENS -->
+<section class="galeria-admin">
+
+    <h3>Gerenciar fotos do produto</h3>
+
+    <!-- FOTO PRINCIPAL ATUAL -->
+    <div class="galeria-admin-item">
+
+        <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
+
+        <strong>Foto principal atual</strong>
+
+    </div>
+
+    <!-- FOTOS ADICIONAIS -->
+    {% for imagem in imagens_adicionais %}
+
+    <div class="galeria-admin-item">
+
+        <img src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}" alt="Imagem adicional">
+
+        <form method="POST" action="{{ url_for(
+                    'melhorias.imagem_definir_principal',
+                    produto_id=produto['id_produto'],
+                    imagem_id=imagem['id']
+                ) }}">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <button type="submit" class="btn btn-primary">
+                Definir como principal
+            </button>
+
+        </form>
+
+        <form method="POST" action="{{ url_for(
+                    'melhorias.imagem_excluir',
+                    produto_id=produto['id_produto'],
+                    imagem_id=imagem['id']
+                ) }}" onsubmit="return confirm('Deseja excluir esta imagem?');">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <button type="submit" class="btn btn-danger">
+                Excluir imagem
+            </button>
+
+        </form>
+
+    </div>
+
+    {% else %}
+
+    <p>Nenhuma imagem adicional cadastrada.</p>
+
+    {% endfor %}
+
+</section>
+
+
+<!-- DADOS INICIAIS DOS GRUPOS -->
+<script>
+    const gruposIniciais = {{ grupos_opcoes | tojson }};
+</script>
+
+
+<!-- JAVASCRIPT DAS OPÇÕES -->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const root = document.getElementById('grupos-opcoes');
+        const hidden = document.getElementById('opcoes-json');
+        const add = document.getElementById('adicionar-grupo');
+        const form = document.querySelector('.formulario-produto');
+
+        const temOpcoes = document.getElementById('tem-opcoes');
+        const areaOpcoes = document.getElementById('area-opcoes');
+
+        if (!root || !hidden || !add || !form || !temOpcoes || !areaOpcoes) {
+            return;
+        }
+
+
+        // CRIAR OPÇÃO
+        function criarOpcao(container, dados = null) {
+
+            const row = document.createElement('div');
+            row.className = 'builder-opcao';
+
+            const nome = document.createElement('input');
+            nome.type = 'text';
+            nome.placeholder = 'Nome da opção';
+            nome.className = 'opcao-nome';
+            nome.maxLength = 80;
+            nome.value = dados ? dados.nome : '';
+
+            const preco = document.createElement('input');
+            preco.type = 'number';
+            preco.min = '0';
+            preco.step = '0.01';
+            preco.value = dados ? Number(dados.preco).toFixed(2) : '0.00';
+            preco.placeholder = 'Preço (R$)';
+            preco.className = 'opcao-preco';
+            preco.setAttribute('aria-label', 'Preço adicional (R$)');
+
+            const remover = document.createElement('button');
+            remover.type = 'button';
+            remover.className = 'btn btn-secondary';
+            remover.textContent = 'Remover';
+
+            remover.addEventListener('click', function () {
+                row.remove();
+            });
+
+            row.appendChild(nome);
+            row.appendChild(preco);
+            row.appendChild(remover);
+
+            container.appendChild(row);
+        }
+
+
+        // CRIAR GRUPO
+        function criarGrupo(dados = null) {
+
+            const box = document.createElement('section');
+            box.className = 'builder-grupo';
+
+            box.innerHTML = `
+            <div class="builder-cabecalho">
+
+                <input
+                    class="grupo-nome"
+                    type="text"
+                    placeholder="Nome do grupo (ex.: Recheios)"
+                    maxlength="80"
                 >
-                    {{ categoria['nome_categoria'] }}
-                </option>
-            {% endfor %}
-        </select>
-    </div>
 
-    <div class="campo-formulario">
-        <label>Foto atual:</label>
+                <select class="grupo-tipo">
+                    <option value="multipla">
+                        Permitir várias opções
+                    </option>
 
-        {% if produto['imagem'] %}
-            <img
-                src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}"
-                alt="Foto de {{ produto['nome_produto'] }}"
-                class="foto-atual"
+                    <option value="unica">
+                        Permitir apenas uma opção
+                    </option>
+                </select>
+
+                <label>
+                    <input type="checkbox" class="grupo-obrigatorio">
+                    Obrigatório
+                </label>
+
+                <button
+                    type="button"
+                    class="btn btn-secondary remover-grupo"
+                >
+                    Remover grupo
+                </button>
+
+            </div>
+
+            <div class="builder-opcoes-lista"></div>
+
+            <button
+                type="button"
+                class="btn btn-secondary adicionar-opcao"
             >
-        {% else %}
-            <p>Este produto ainda não possui foto.</p>
-        {% endif %}
-    </div>
+                + Adicionar opção
+            </button>
+        `;
 
-    <div class="campo-formulario">
-        <label for="imagem">Escolher nova foto:</label>
-        <input
-            type="file"
-            id="imagem"
-            name="imagem"
-            accept=".jpg,.jpeg,.png,.webp"
-        >
-        <small>
-            Se não escolher outra foto, a atual será mantida.
-        </small>
-    </div>
 
-    <div class="produto-acoes">
-        <button type="submit" class="btn btn-primary">
-            Salvar alterações
-        </button>
+            // PREENCHER DADOS EXISTENTES
+            if (dados) {
+                box.querySelector('.grupo-nome').value = dados.nome || '';
+                box.querySelector('.grupo-tipo').value = dados.tipo || 'multipla';
+                box.querySelector('.grupo-obrigatorio').checked =
+                    Boolean(dados.obrigatorio);
+            }
 
-        <a
-            href="{{ url_for('admin_produtos') }}"
-            class="botao botao-voltar"
-        >
-            Cancelar
-        </a>
-    </div>
-</form>
+
+            // REMOVER GRUPO
+            box.querySelector('.remover-grupo')
+                .addEventListener('click', function () {
+                    box.remove();
+                });
+
+
+            // ADICIONAR OPÇÃO
+            box.querySelector('.adicionar-opcao')
+                .addEventListener('click', function () {
+                    criarOpcao(box.querySelector('.builder-opcoes-lista'));
+                });
+
+
+            root.appendChild(box);
+
+            const lista = box.querySelector('.builder-opcoes-lista');
+
+            if (dados && Array.isArray(dados.opcoes) && dados.opcoes.length) {
+                dados.opcoes.forEach(function (opcao) {
+                    criarOpcao(lista, opcao);
+                });
+            } else {
+                criarOpcao(lista);
+            }
+        }
+
+
+        // ADICIONAR GRUPO
+        add.addEventListener('click', function () {
+            criarGrupo();
+        });
+
+
+        // MOSTRAR OU ESCONDER OPÇÕES
+        function atualizarAreaOpcoes() {
+
+            const mostrar = temOpcoes.value === 'sim';
+
+            areaOpcoes.hidden = !mostrar;
+
+            if (!mostrar) {
+                root.innerHTML = '';
+                hidden.value = '[]';
+            } else if (root.children.length === 0) {
+                // Não cria grupos automaticamente.
+                // O Admin pode adicionar quando desejar.
+            }
+        }
+
+        temOpcoes.addEventListener('change', atualizarAreaOpcoes);
+
+
+        // CARREGAR GRUPOS JÁ SALVOS
+        if (temOpcoes.value === 'sim' && Array.isArray(gruposIniciais)) {
+            gruposIniciais.forEach(function (grupo) {
+                criarGrupo(grupo);
+            });
+        }
+
+        atualizarAreaOpcoes();
+
+
+        // ENVIAR DADOS PARA PYTHON
+        form.addEventListener('submit', function () {
+
+            if (temOpcoes.value !== 'sim') {
+                hidden.value = '[]';
+                return;
+            }
+
+            const dados = [...root.querySelectorAll('.builder-grupo')].map(g => ({
+
+                nome: g.querySelector('.grupo-nome').value.trim(),
+
+                tipo: g.querySelector('.grupo-tipo').value,
+
+                obrigatorio: g.querySelector('.grupo-obrigatorio').checked,
+
+                opcoes: [...g.querySelectorAll('.builder-opcao')].map(o => ({
+
+                    nome: o.querySelector('.opcao-nome').value.trim(),
+
+                    preco: o.querySelector('.opcao-preco').value
+
+                }))
+
+            }));
+
+            hidden.value = JSON.stringify(dados);
+
+        });
+
+    });
+</script>
 
 {% endblock %}

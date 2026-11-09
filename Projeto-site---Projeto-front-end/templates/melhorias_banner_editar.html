@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar banner{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Editar banner</h1>
+    <p>Atualize as imagens e os textos do carrossel.</p>
+</div>
+
+<form method="post"
+      enctype="multipart/form-data"
+      class="painel-form">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>
+        Título
+        <input name="titulo"
+               maxlength="120"
+               value="{{ banner['titulo'] or '' }}">
+    </label>
+
+    <label>
+        Subtítulo
+        <input name="subtitulo"
+               maxlength="200"
+               value="{{ banner['subtitulo'] or '' }}">
+    </label>
+
+    <label>Imagem atual para desktop</label>
+
+    <img
+        src="{{ url_for('static', filename='imagens/' + banner['imagem_desktop']) }}"
+        alt="Banner desktop atual"
+        class="banner-edit-preview">
+
+    <label>
+        Substituir imagem desktop
+        <input type="file"
+               name="imagem_desktop"
+               accept="image/png,image/jpeg,image/webp">
+    </label>
+
+    <label>Imagem atual para mobile</label>
+
+    <img
+        src="{{ url_for('static', filename='imagens/' + banner['imagem_mobile']) }}"
+        alt="Banner mobile atual"
+        class="banner-edit-preview banner-edit-mobile">
+
+    <label>
+        Substituir imagem mobile
+        <input type="file"
+               name="imagem_mobile"
+               accept="image/png,image/jpeg,image/webp">
+    </label>
+
+    <button class="btn btn-primary">
+        Salvar alterações
+    </button>
+
+    <a class="btn btn-secondary"
+       href="{{ url_for('melhorias.banners') }}">
+        Voltar
+    </a>
+
+</form>
+
+{% endblock %}

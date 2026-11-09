@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %} Pedidos {% endblock %}
+{% block title %}Pedidos{% endblock %}
 
 {% block content %}
 
@@ -42,9 +42,10 @@
         <label for="status">Status</label>
         <select name="status" id="status">
             <option value="">Todos</option>
-            {% for s in ['Pendente', 'Aguardando confirmação', 'Pago', 'Em andamento', 'Enviado', 'Entregue',
-            'Cancelado'] %}
-            <option value="{{ s }}" {% if filtros.status==s %}selected{% endif %}>{{ s }}</option>
+            {% for valor, rotulo in [('Pendente','Aguardando pagamento'),('Aguardando confirmação','Pagamento
+            informado'),('Pago','Pagamento aprovado'),('Em andamento','Em
+            preparação'),('Enviado','Enviado'),('Entregue','Entregue'),('Cancelado','Cancelado')] %}
+            <option value="{{ valor }}" {% if filtros.status==valor %}selected{% endif %}>{{ rotulo }}</option>
             {% endfor %}
         </select>
     </div>
@@ -66,7 +67,7 @@
 {% if pedido %}
 
 <p class="contagem-pedidos">
-    {{ pedido|length }} pedido{{ 's' if pedido|length != 1 }} encontrado{{ 's' if pedido|length != 1 }}
+    {{ total }} pedido{{ 's' if total != 1 }} encontrado{{ 's' if total != 1 }} · página {{ pagina }} de {{ paginas }}
 </p>
 
 <table>
@@ -76,6 +77,7 @@
             <th> Cliente </th>
             <th> Data </th>
             <th> Status </th>
+            <th> Pagamento </th>
             <th> Total </th>
             <th> Ações </th>
         </tr>
@@ -91,6 +93,8 @@
                     {% else %}
                     {{ item.quantidade }}× {{ item.nome }}
                     <span class="tipo-item">Produto</span>
+                    {% if item.personalizacao and item.personalizacao != '[]' %}<small
+                        class="personalizacao-pedido">Personalizado</small>{% endif %}
                     {% endif %}
                 </div>
                 {% else %}
@@ -102,21 +106,54 @@
                 {% if p['cpf_cliente'] %}<br><small>{{ p['cpf_cliente'] }}</small>{% endif %}
             </td>
             <td> {{ p['data_pedido'] }} </td>
-            <td> {{ p['status'] }}{% if p['status'] == 'Aguardando confirmação' %} <small>(cliente informou o
-                    pagamento)</small>{% endif %} </td>
+            <td>
+                {{ p['status'] }}
+
+                {% if p['status'] == 'Aguardando confirmação' %}
+                <small>(cliente informou o pagamento)</small>
+                {% endif %}
+            </td>
+
+            <td>
+                {% if p['forma_pagamento'] == 'whatsapp' %}
+                <span class="tipo-item">WhatsApp</span>
+                {% else %}
+                <span class="tipo-item">Pix</span>
+                {% endif %}
+            </td>
             <td> R$ {{ "%.2f"|format(p['valor_total']) }} </td>
             <td>
                 <a href="{{ url_for('visualizar_pedido', id_pedido=p['id_pedido']) }}" class="btn btn-secondary"> Ver
                     detalhes </a>
-                {% if p['status'] in ('Pendente', 'Aguardando confirmação') %}
+                {% if
+                (
+                p['forma_pagamento'] == 'whatsapp'
+                and p['status'] == 'Pendente'
+                )
+                or
+                (
+                p['forma_pagamento'] != 'whatsapp'
+                and p['status'] == 'Aguardando confirmação'
+                )
+                %}
+
                 <form method="POST" class="form-inline"
                     action="{{ url_for('confirmar_pagamento_pedido', id_pedido=p['id_pedido']) }}">
+
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-primary botao-confirmar-pix"
-                        data-pedido="{{ p['id_pedido'] }}">
-                        Confirmar pagamento
+
+                    <button type="submit" class="btn btn-primary botao-confirmar-pix" data-pedido="{{ p['id_pedido'] }}"
+                        data-forma="{{ p['forma_pagamento'] or 'pix' }}">
+
+                        {% if p['forma_pagamento'] == 'whatsapp' %}
+                        Confirmar recebimento
+                        {% else %}
+                        Confirmar Pix
+                        {% endif %}
+
                     </button>
                 </form>
+
                 {% endif %}
             </td>
         </tr>
@@ -155,7 +192,13 @@
         document.querySelectorAll(".botao-confirmar-pix").forEach(function (botao) {
             botao.addEventListener("click", function (evento) {
                 var numero = botao.getAttribute("data-pedido");
-                if (!window.confirm("Confirmar que o Pix do pedido #" + numero + " foi recebido?")) {
+                var forma = botao.getAttribute("data-forma");
+
+                var mensagem = forma === "whatsapp"
+                    ? "Confirma que o pagamento do pedido #" + numero + " foi recebido na conta da loja?"
+                    : "Confirma que o Pix do pedido #" + numero + " foi recebido na conta da loja?";
+
+                if (!window.confirm(mensagem)) {
                     evento.preventDefault();
                 }
             });
@@ -163,4 +206,28 @@
     })();
 </script>
 
+{% if paginas >= 1 %}
+<nav class="paginacao-admin" aria-label="Paginação de pedidos">
+    <a href="{{ url_for('pedido', pagina=pagina-1, periodo=filtros.periodo, status=filtros.status, q=filtros.q, data_ini=filtros.data_ini, data_fim=filtros.data_fim) }}"
+        {% if pagina <=1 %}aria-disabled="true" class="desativado" {% endif %}>Anterior</a>
+    {% for n in faixa_paginas %}<a class="{% if n == pagina %}atual{% endif %}"
+        href="{{ url_for('pedido', pagina=n, periodo=filtros.periodo, status=filtros.status, q=filtros.q, data_ini=filtros.data_ini, data_fim=filtros.data_fim) }}">{{
+        n }}</a>{% endfor %}
+    <a href="{{ url_for('pedido', pagina=pagina+1, periodo=filtros.periodo, status=filtros.status, q=filtros.q, data_ini=filtros.data_ini, data_fim=filtros.data_fim) }}"
+        {% if pagina>= paginas %}aria-disabled="true" class="desativado"{% endif %}>Próxima</a>
+    <form method="get" class="pular-pagina">
+        <input type="hidden" name="q" value="{{ q }}">
+        <input type="hidden" name="filtro" value="{{ filtro }}">
+        <input type="hidden" name="categoria_id" value="{{ categoria_id or '' }}">
+
+        <label for="ir-pagina-produtos">Página</label>
+
+        <input id="ir-pagina-produtos" type="number" name="pagina" min="1" max="{{ paginas }}" value="{{ pagina }}"
+            aria-label="Número da página">
+
+        <button type="submit" class="btn-ir-pagina" aria-label="Ir para página" title="Ir para página">
+            <span aria-hidden="true">→</span>
+        </button>
+    </form>
+</nav>{% endif %}
 {% endblock %}

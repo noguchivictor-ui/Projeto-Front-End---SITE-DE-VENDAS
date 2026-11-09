@@ -13,260 +13,810 @@
     <div class="cadastro-card">
 
         <form method="POST" enctype="multipart/form-data" class="formulario-produto">
+
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+            <!-- NOME DA LOJA -->
             <div class="campo">
                 <label for="nome_loja">Nome da loja</label>
-                <input
-                    type="text"
-                    id="nome_loja"
-                    name="nome_loja"
-                    value="{{ config.nome_loja }}"
-                    required
-                >
+                <input type="text" id="nome_loja" name="nome_loja" value="{{ config.get('nome_loja', '') }}" required>
             </div>
 
-            <div class="campo">
-                <h2>Imagem da página inicial</h2>
+            <!-- LOGOTIPO -->
+            <div class="campo logo-configuracao">
+                <h2>Logotipo da loja</h2>
+                <p>Envie sua própria imagem e personalize como ela aparece no cabeçalho.</p>
 
-                <label for="banner_imagem">Escolha a imagem</label>
+                <div class="logo-preview-area">
+                    <span class="logo-preview-legenda">PRÉVIA DO CABEÇALHO DA LOJA</span>
 
-                <div class="previa-inicio">
-                    <img
-                        id="previa-banner"
-                        {% if config.banner_imagem %}
-                        src="{{ url_for('static', filename='imagens/' ~ config.banner_imagem) }}"
-                        {% endif %}
-                        alt="Pré-visualização da imagem da loja"
-                        class="img-inicio proporcao-{{ config.banner_proporcao }}"
-                        style="--img-tamanho: {{ config.banner_tamanho }}px;"
-                        {% if not config.banner_imagem %}hidden{% endif %}
-                    >
+                    <div id="logoPreviewHeader" class="logo-preview-header"
+                        data-layout="{{ config.get('logo_layout', 'horizontal') }}">
+                        <div id="logoPreviewImagem"
+                            class="logo-preview-imagem formato-{{ config.get('logo_formato', 'quadrado') }}" style="
+                                width: {{ config.get('logo_tamanho', 100) }}px;
+                                height: {{ config.get('logo_tamanho', 100) }}px;
+                                border-width: {{ config.get('logo_borda_espessura', 0) }}px;
+                                border-color: {{ config.get('logo_borda_cor', '#D9D9D9') }};
+                                border-style: {% if config.get('logo_borda') == '1' %}solid{% else %}none{% endif %};
+                            ">
+                            {% if config.get('logo') %}
+                            <img id="logoPreviewImg"
+                                src="{{ url_for('static', filename='imagens/' + config.get('logo')) }}" alt="Logotipo"
+                                style="object-fit: {{ config.get('logo_ajuste', 'contain') }};">
+                            {% else %}
+                            <img id="logoPreviewImg" src="" alt="Logotipo" hidden>
+                            <span id="logoPreviewVazio">Seu logo</span>
+                            {% endif %}
+                        </div>
+
+                        <span id="logoPreviewNome" class="logo-preview-nome" {% if config.get('mostrar_nome', '1' )
+                            !='1' or config.get('logo_layout')=='somente_logo' %} hidden {% endif %}>
+                            {{ config.get('nome_loja', 'Nome da loja') }}
+                        </span>
+                    </div>
                 </div>
 
-                {% if config.banner_imagem %}
+                <label for="logo">Enviar logotipo</label>
+                <input type="file" id="logo" name="logo"
+                    accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml">
+
+                <small>Formatos aceitos: PNG, JPG, JPEG, WEBP e SVG. Tamanho máximo: 5 MB.</small>
+
+                {% if config.get('logo') %}
                 <label class="check">
-                    <input type="checkbox" name="remover_banner" value="on">
-                    Remover imagem atual
+                    <input type="checkbox" name="remover_logo" id="removerLogo" value="on">
+                    Remover logotipo atual
                 </label>
                 {% endif %}
-
-                <input
-                    type="file"
-                    id="banner_imagem"
-                    name="banner_imagem"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                >
-
-                <small>Aparece no topo da página inicial.</small>
             </div>
 
+            <!-- EXIBIÇÃO DO NOME -->
             <div class="campo">
-                <label for="banner_proporcao">Proporção da imagem</label>
+                <label class="check">
+                    <input type="checkbox" name="mostrar_nome" id="mostrarNome" value="1" {% if
+                        config.get('mostrar_nome', '1' )=='1' %}checked{% endif %}>
+                    Exibir nome da loja junto ao logotipo
+                </label>
+            </div>
 
-                <select id="banner_proporcao" name="banner_proporcao" required>
-                    <option value="quadrado"
-                        {% if config.banner_proporcao == 'quadrado' %}selected{% endif %}>
-                        Quadrado (1:1)
+            <!-- FORMATO -->
+            <div class="campo">
+                <h3>Formato do logotipo</h3>
+
+                <div class="logo-opcoes">
+                    <label class="logo-opcao">
+                        <input type="radio" name="logo_formato" value="quadrado" {% if
+                            config.get('logo_formato', 'quadrado' )=='quadrado' %}checked{% endif %}>
+                        <span class="logo-formato-demo quadrado"></span>
+                        <span>Quadrado</span>
+                    </label>
+
+                    <label class="logo-opcao">
+                        <input type="radio" name="logo_formato" value="arredondado" {% if
+                            config.get('logo_formato')=='arredondado' %}checked{% endif %}>
+                        <span class="logo-formato-demo arredondado"></span>
+                        <span>Arredondado</span>
+                    </label>
+
+                    <label class="logo-opcao">
+                        <input type="radio" name="logo_formato" value="circular" {% if
+                            config.get('logo_formato')=='circular' %}checked{% endif %}>
+                        <span class="logo-formato-demo circular"></span>
+                        <span>Circular</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- LAYOUT -->
+            <div class="campo">
+                <label for="logo_layout">Posicionamento do logotipo e nome</label>
+
+                <select id="logo_layout" name="logo_layout">
+                    <option value="horizontal" {% if config.get('logo_layout', 'horizontal' )=='horizontal' %}selected{%
+                        endif %}>
+                        Lado a lado
                     </option>
 
-                    <option value="horizontal"
-                        {% if config.banner_proporcao == 'horizontal' %}selected{% endif %}>
-                        Horizontal (3:2)
+                    <option value="vertical" {% if config.get('logo_layout')=='vertical' %}selected{% endif %}>
+                        Um abaixo do outro
                     </option>
 
-                    <option value="vertical"
-                        {% if config.banner_proporcao == 'vertical' %}selected{% endif %}>
-                        Vertical (2:3)
-                    </option>
-
-                    <option value="panoramico"
-                        {% if config.banner_proporcao == 'panoramico' %}selected{% endif %}>
-                        Panorâmico (16:9)
+                    <option value="somente_logo" {% if config.get('logo_layout')=='somente_logo' %}selected{% endif %}>
+                        Somente logotipo
                     </option>
                 </select>
+            </div>
 
-                <small>
-                    Escolha o formato de exibição da imagem.
-                    O arquivo original não será modificado.
-                </small>
+            <!-- TAMANHO -->
+            <div class="campo">
+                <label for="logo_tamanho">
+                    Tamanho do logotipo:
+                    <strong id="logoTamanhoValor">{{ config.get('logo_tamanho', 100) }} px</strong>
+                </label>
+
+                <input type="range" id="logo_tamanho" name="logo_tamanho" min="40" max="200" step="5"
+                    value="{{ config.get('logo_tamanho', 100) }}">
+            </div>
+
+            <!-- AJUSTE DA IMAGEM -->
+            <div class="campo">
+                <label for="logo_ajuste">Ajuste da imagem</label>
+
+                <select id="logo_ajuste" name="logo_ajuste">
+                    <option value="contain" {% if config.get('logo_ajuste', 'contain' )=='contain' %}selected{% endif
+                        %}>
+                        Mostrar imagem inteira
+                    </option>
+
+                    <option value="cover" {% if config.get('logo_ajuste')=='cover' %}selected{% endif %}>
+                        Preencher todo o espaço
+                    </option>
+                </select>
+            </div>
+
+            <!-- BORDA -->
+            <div class="campo">
+                <h3>Borda do logotipo</h3>
+
+                <label class="check">
+                    <input type="checkbox" id="logo_borda" name="logo_borda" value="1" {% if
+                        config.get('logo_borda')=='1' %}checked{% endif %}>
+                    Ativar borda
+                </label>
+
+                <div id="logoBordaOpcoes">
+                    <label for="logo_borda_cor">Cor da borda</label>
+                    <input type="color" id="logo_borda_cor" name="logo_borda_cor"
+                        value="{{ config.get('logo_borda_cor', '#D9D9D9') }}">
+
+                    <label for="logo_borda_espessura">
+                        Espessura:
+                        <strong id="logoBordaValor">{{ config.get('logo_borda_espessura', 0) }} px</strong>
+                    </label>
+
+                    <input type="range" id="logo_borda_espessura" name="logo_borda_espessura" min="0" max="8" step="1"
+                        value="{{ config.get('logo_borda_espessura', 0) }}">
+                </div>
+            </div>
+
+            <!-- CORES -->
+            <div class="campo">
+                <h2>Cores da loja</h2>
+                <p>Escolha uma paleta ou personalize as cores manualmente.</p>
             </div>
 
             <div class="campo">
-                <label for="cor_tema">Cor principal da loja</label>
-                <input
-                    type="color"
-                    id="cor_tema"
-                    name="cor_tema"
-                    value="{{ config.get('cor_tema', '#2738F5') }}"
-                    required
-                >
-                <small>Usada nos links e botões principais.</small>
+                <label for="paleta">Paleta de cores</label>
+
+                <select id="paleta" name="paleta">
+                    <option value="">Manter / usar cores personalizadas</option>
+
+                    {% for nome, paleta in paletas.items() %}
+                    <option value="{{ nome }}">{{ paleta.nome }}</option>
+                    {% endfor %}
+                </select>
+
+                <small>Ao selecionar uma paleta, suas cores serão aplicadas ao salvar.</small>
             </div>
 
-            <div class="campo">
-                <label for="cor_fundo">Cor de fundo da loja</label>
-                <input
-                    type="color"
-                    id="cor_fundo"
-                    name="cor_fundo"
-                    value="{{ config.get('cor_fundo', '#F4F5F8') }}"
-                    required
-                >
-                <small>Usada no fundo das páginas da loja.</small>
-            </div>
+            <details class="campo" open>
+                <summary><strong>Personalizar cores manualmente</strong></summary>
 
+                {% set campos_cores = [
+                ('cor_tema', 'Cor principal da loja', '#2738F5'),
+                ('cor_fundo', 'Cor de fundo', '#FFFFFF'),
+                ('cor_texto', 'Cor do texto principal', '#20243A'),
+                ('cor_texto_suave', 'Cor do texto secundário', config.get('cor_texto_secundario', '#6B7280')),
+                ('cor_borda', 'Cor das bordas', '#E5E7EB'),
+                ('cor_botao', 'Cor dos botões', '#2738F5'),
+                ('cor_botao_texto', 'Cor do texto dos botões', '#FFFFFF'),
+                ('cor_sucesso', 'Cor das mensagens de sucesso', '#16A34A'),
+                ('cor_erro', 'Cor das mensagens de erro', '#DC2626')
+                ] %}
+
+                {% for chave, rotulo, padrao in campos_cores %}
+                <div class="campo">
+                    <label for="{{ chave }}">{{ rotulo }}</label>
+                    <input type="color" id="{{ chave }}" name="{{ chave }}" value="{{ config.get(chave, padrao) }}">
+                </div>
+                {% endfor %}
+            </details>
+
+            <section class="campo cores-preview-wrap" aria-live="polite">
+                <h3>Prévia em tempo real</h3>
+                <div id="avisoContraste" class="aviso-contraste" hidden></div>
+                <button type="button" id="corrigirContraste" class="btn btn-secondary">Corrigir contraste
+                    automaticamente</button>
+                <div id="previewCoresLoja" class="preview-cores-loja">
+                    <span class="preview-etiqueta">PRÉVIA DA LOJA</span>
+                    <h3 id="previewTitulo">Sua loja, com uma nova aparência</h3>
+                    <p id="previewTexto">Texto secundário de exemplo para conferir a leitura antes de salvar.</p>
+                    <button type="button" id="previewBotao">Adicionar ao carrinho</button>
+                </div>
+            </section>
+
+            <!-- FONTE -->
             <div class="campo">
+                <h2>Fonte dos títulos</h2>
+
                 <label for="fonte_h1">Tipo de letra dos títulos principais (h1 e h2)</label>
 
                 <select id="fonte_h1" name="fonte_h1" required>
-                    <option value="familjen"
-                        {% if config.get('fonte_h1', 'familjen') == 'familjen' %}selected{% endif %}>
-                        Familjen Grotesk (atual)
+                    <option value="familjen" {% if config.get('fonte_h1', 'familjen' )=='familjen' %}selected{% endif
+                        %}>Familjen Grotesk</option>
+                    <option value="arial" {% if config.get('fonte_h1')=='arial' %}selected{% endif %}>Arial</option>
+                    <option value="georgia" {% if config.get('fonte_h1')=='georgia' %}selected{% endif %}>Georgia
                     </option>
-
-                    <option value="arial"
-                        {% if config.get('fonte_h1') == 'arial' %}selected{% endif %}>
-                        Arial
+                    <option value="verdana" {% if config.get('fonte_h1')=='verdana' %}selected{% endif %}>Verdana
                     </option>
-
-                    <option value="georgia"
-                        {% if config.get('fonte_h1') == 'georgia' %}selected{% endif %}>
-                        Georgia
-                    </option>
-
-                    <option value="verdana"
-                        {% if config.get('fonte_h1') == 'verdana' %}selected{% endif %}>
-                        Verdana
-                    </option>
-
-                    <option value="courier"
-                        {% if config.get('fonte_h1') == 'courier' %}selected{% endif %}>
-                        Courier New
+                    <option value="courier" {% if config.get('fonte_h1')=='courier' %}selected{% endif %}>Courier New
                     </option>
                 </select>
 
-                <small>
-                    Essa fonte será aplicada aos títulos &lt;h1&gt; e &lt;h2&gt; da loja.
-                </small>
+                <small>Essa fonte será aplicada aos títulos h1 e h2 da loja.</small>
             </div>
 
-            <div class="campo">
-                <label for="banner_tamanho">Largura da imagem (px)</label>
-                <input
-                    type="number"
-                    id="banner_tamanho"
-                    name="banner_tamanho"
-                    min="40"
-                    max="400"
-                    step="1"
-                    value="{{ config.banner_tamanho }}"
-                    required
-                >
-                <small>
-                    Entre 40 e 400 pixels. A prévia será atualizada automaticamente.
-                </small>
-            </div>
 
-            <div class="campo">
-                <label for="banner_titulo">Título da loja</label>
-                <input
-                    type="text"
-                    id="banner_titulo"
-                    name="banner_titulo"
-                    value="{{ config.banner_titulo }}"
-                >
-            </div>
+            <!-- APRESENTAÇÃO DA LOJA -->
+            <section id="apresentacao-loja-admin">
 
-            <div class="campo">
-                <label for="banner_texto">Texto sobre a loja</label>
-                <textarea id="banner_texto" name="banner_texto" rows="3">{{ config.banner_texto }}</textarea>
-            </div>
+                <h2 id="titulo-apresentacao-loja">
+                    Apresentação da loja (Sem Banner)
+                </h2>
 
+                <div class="campo">
+                    <label for="banner_titulo">Título da loja</label>
+
+                    <input type="text" id="banner_titulo" name="banner_titulo"
+                        value="{{ config.get('banner_titulo', '') }}">
+                </div>
+
+                <div class="campo">
+                    <label for="banner_texto">Texto sobre a loja</label>
+
+                    <textarea id="banner_texto" name="banner_texto"
+                        rows="3">{{ config.get('banner_texto', '') }}</textarea>
+                </div>
+
+            </section>
+
+            <!-- BOTÕES -->
             <div class="botoes-formulario">
                 <button type="submit" class="botao-cadastrar">
                     Salvar alterações
                 </button>
 
-                <a
-                    href="{{ url_for('index') }}"
-                    class="botao-voltar"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
+                <a href="{{ url_for('index') }}" class="botao-voltar" target="_blank" rel="noopener noreferrer">
                     Ver loja
                 </a>
             </div>
-        </form>
 
+        </form>
     </div>
 </div>
 
+<style>
+    /* =====================================================
+   LOGOTIPO - ÁREA DE CONFIGURAÇÃO
+===================================================== */
+
+    .logo-configuracao {
+        margin-bottom: 22px;
+    }
+
+    /* =====================================================
+   PRÉVIA DO LOGOTIPO
+===================================================== */
+
+    .logo-preview-area {
+        margin: 18px 0;
+        padding: 18px;
+        background: #f7f7f8;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+    }
+
+    .logo-preview-legenda {
+        margin-bottom: 12px;
+        color: #666;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .logo-preview-header {
+        min-height: 125px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 16px;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 9px;
+        box-sizing: border-box;
+    }
+
+    .logo-preview-header[data-layout="vertical"] {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .logo-preview-header[data-layout="somente_logo"] {
+        flex-direction: row;
+    }
+
+    /* Imagem da prévia */
+
+    .logo-preview-imagem {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: #f1f1f1;
+        transition: width .15s, height .15s, border-radius .15s;
+    }
+
+    .logo-preview-imagem.formato-quadrado {
+        border-radius: 0;
+    }
+
+    .logo-preview-imagem.formato-arredondado {
+        border-radius: 18px;
+    }
+
+    .logo-preview-imagem.formato-circular {
+        border-radius: 50%;
+    }
+
+    .logo-preview-imagem img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .logo-preview-imagem span {
+        color: #888;
+        font-size: 12px;
+    }
+
+    /* Nome da loja na prévia */
+
+    .logo-preview-nome {
+        color: #20243a;
+        font-size: 19px;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    .logo-preview-nome[hidden],
+    .logo-preview-imagem img[hidden] {
+        display: none;
+    }
+
+    /* =====================================================
+   FORMATO DO LOGOTIPO - OPÇÕES PEQUENAS
+===================================================== */
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 12px !important;
+        margin-top: 10px !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-opcao {
+        display: inline-flex !important;
+        flex: 0 0 90px !important;
+        width: 90px !important;
+        min-width: 90px !important;
+        max-width: 90px !important;
+        height: 85px !important;
+        min-height: 85px !important;
+        box-sizing: border-box !important;
+
+        padding: 8px !important;
+        margin: 0 !important;
+
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 5px !important;
+
+        border: 1px solid #e0e2e8 !important;
+        border-radius: 8px !important;
+        background: #fff !important;
+
+        font-size: 12px !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-opcao input[type="radio"] {
+        display: block !important;
+        width: 14px !important;
+        height: 14px !important;
+        min-width: 14px !important;
+        margin: 0 !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-formato-demo {
+        display: block !important;
+        width: 25px !important;
+        height: 25px !important;
+        min-width: 25px !important;
+        min-height: 25px !important;
+        box-sizing: border-box !important;
+        background: #d9dce5 !important;
+        border: 1px solid #aeb4c2 !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-formato-demo.quadrado {
+        border-radius: 0 !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-formato-demo.arredondado {
+        border-radius: 7px !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-formato-demo.circular {
+        border-radius: 50% !important;
+    }
+
+    .cadastro-card .formulario-produto .campo .logo-opcoes .logo-opcao span {
+        font-size: 12px !important;
+        line-height: 1.2 !important;
+    }
+
+    /* =====================================================
+   BORDA DO LOGOTIPO
+===================================================== */
+
+    #logoBordaOpcoes {
+        margin-top: 14px;
+    }
+
+    #logoBordaOpcoes label {
+        display: block;
+        margin-top: 12px;
+    }
+
+    #logoBordaOpcoes input[type="color"] {
+        width: 65px;
+        height: 38px;
+    }
+
+    /* =====================================================
+   TAMANHO E AJUSTE DA IMAGEM
+===================================================== */
+
+    #logoBordaOpcoes input[type="range"],
+    #logo_tamanho {
+        width: 100%;
+    }
+
+    .cores-preview-wrap {
+        margin-top: 18px;
+    }
+
+    .aviso-contraste {
+        margin: 10px 0;
+        padding: 12px 14px;
+        border: 1px solid #D9A441;
+        border-radius: 9px;
+        background: #FFF8E8;
+        color: #62450B;
+    }
+
+    .aviso-contraste[hidden] {
+        display: none;
+    }
+
+    .aviso-contraste.contraste-ok {
+        border-color: #9AB9A0;
+        background: #EFF7F0;
+        color: #315A39;
+    }
+
+    .preview-cores-loja {
+        margin-top: 14px;
+        padding: 22px;
+        border: 1px solid var(--preview-borda, #e5e0dc);
+        border-radius: 14px;
+        background: var(--preview-fundo, #f8f7f5);
+        color: var(--preview-texto, #393431);
+    }
+
+    .preview-cores-loja .preview-etiqueta {
+        font-size: .72rem;
+        letter-spacing: .12em;
+        font-weight: 700;
+        color: var(--preview-tema, #75665d);
+    }
+
+    .preview-cores-loja h3 {
+        color: var(--preview-texto, #393431);
+        margin: 10px 0;
+    }
+
+    .preview-cores-loja p {
+        color: var(--preview-suave, #706963);
+    }
+
+    .preview-cores-loja button {
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--preview-botao, #75665d);
+        color: var(--preview-botao-texto, #fff);
+        font-weight: 600;
+    }
+
+
+    /* Títulos da página de aparência: não usar cores da loja */
+    .titulo-pagina h1,
+    .cadastro-card .formulario-produto>h2 {
+        position: relative;
+        z-index: 2;
+        display: block;
+        color: #202124 !important;
+        background: transparent !important;
+        opacity: 1;
+        isolation: isolate;
+    }
+
+    /* Espaçamento da apresentação */
+    .cadastro-card .formulario-produto>h2 {
+        margin-top: 28px;
+        margin-bottom: 18px;
+        padding: 0;
+    }
+</style>
+
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-        const campoImagem = document.getElementById("banner_imagem");
-        const previaBanner = document.getElementById("previa-banner");
-        const seletorProporcao = document.getElementById("banner_proporcao");
-        const campoTamanho = document.getElementById("banner_tamanho");
 
-        function atualizarPrevia() {
-            const proporcao = seletorProporcao.value;
-            let tamanho = Number(campoTamanho.value);
+        const arquivoLogo = document.getElementById("logo");
+        const imagemPreview = document.getElementById("logoPreviewImg");
+        const caixaPreview = document.getElementById("logoPreviewImagem");
+        const nomePreview = document.getElementById("logoPreviewNome");
+        const nomeLoja = document.getElementById("nome_loja");
+        const mostrarNome = document.getElementById("mostrarNome");
+        const layout = document.getElementById("logo_layout");
+        const tamanho = document.getElementById("logo_tamanho");
+        const tamanhoValor = document.getElementById("logoTamanhoValor");
+        const ajuste = document.getElementById("logo_ajuste");
+        const borda = document.getElementById("logo_borda");
+        const bordaCor = document.getElementById("logo_borda_cor");
+        const bordaEspessura = document.getElementById("logo_borda_espessura");
+        const bordaValor = document.getElementById("logoBordaValor");
+        const removerLogo = document.getElementById("removerLogo");
+        const previewVazio = document.getElementById("logoPreviewVazio");
+        const headerPreview = document.getElementById("logoPreviewHeader");
 
-            if (!Number.isFinite(tamanho)) {
-                tamanho = 120;
-            }
+        let urlTemporaria = null;
 
-            tamanho = Math.min(400, Math.max(40, tamanho));
+        function atualizarPreview() {
 
-            previaBanner.classList.remove(
-                "proporcao-quadrado",
-                "proporcao-horizontal",
-                "proporcao-vertical",
-                "proporcao-panoramico"
+            const formatoSelecionado = document.querySelector(
+                'input[name="logo_formato"]:checked'
             );
 
-            previaBanner.classList.add("proporcao-" + proporcao);
-            previaBanner.style.setProperty("--img-tamanho", tamanho + "px");
+            const formato = formatoSelecionado
+                ? formatoSelecionado.value
+                : "quadrado";
+
+            caixaPreview.classList.remove(
+                "formato-quadrado",
+                "formato-arredondado",
+                "formato-circular"
+            );
+
+            caixaPreview.classList.add(
+                "formato-" + formato
+            );
+
+            const tamanhoAtual = Number(tamanho.value);
+
+            caixaPreview.style.width = tamanhoAtual + "px";
+            caixaPreview.style.height = tamanhoAtual + "px";
+
+            tamanhoValor.textContent = tamanhoAtual + " px";
+
+            headerPreview.dataset.layout = layout.value;
+
+            const exibirNome =
+                mostrarNome.checked &&
+                layout.value !== "somente_logo";
+
+            nomePreview.hidden = !exibirNome;
+            nomePreview.textContent = nomeLoja.value || "Nome da loja";
+
+            const espessura = Number(bordaEspessura.value);
+
+            caixaPreview.style.borderStyle =
+                borda.checked && espessura > 0
+                    ? "solid"
+                    : "none";
+
+            caixaPreview.style.borderWidth =
+                espessura + "px";
+
+            caixaPreview.style.borderColor =
+                bordaCor.value;
+
+            bordaEspessura.disabled = !borda.checked;
+            bordaCor.disabled = !borda.checked;
+
+            bordaValor.textContent = espessura + " px";
+
+            imagemPreview.style.objectFit = ajuste.value;
         }
 
-        seletorProporcao.addEventListener("change", atualizarPrevia);
-        campoTamanho.addEventListener("input", atualizarPrevia);
+        if (arquivoLogo) {
+            arquivoLogo.addEventListener("change", function () {
 
-        campoImagem.addEventListener("change", function () {
-            const arquivo = campoImagem.files[0];
+                const arquivo = this.files[0];
 
-            if (!arquivo) {
-                return;
-            }
+                if (!arquivo) return;
 
-            const formatosPermitidos = [
-                "image/jpeg",
-                "image/png",
-                "image/webp"
-            ];
+                const extensao = arquivo.name
+                    .split(".")
+                    .pop()
+                    .toLowerCase();
 
-            if (!formatosPermitidos.includes(arquivo.type)) {
-                alert("Selecione uma imagem JPG, PNG ou WEBP.");
-                campoImagem.value = "";
-                return;
-            }
+                const permitidas = [
+                    "png",
+                    "jpg",
+                    "jpeg",
+                    "webp",
+                    "svg"
+                ];
 
-            if (previaBanner.dataset.urlTemporaria) {
-                URL.revokeObjectURL(previaBanner.dataset.urlTemporaria);
-            }
+                if (!permitidas.includes(extensao)) {
+                    alert("Escolha uma imagem PNG, JPG, JPEG, WEBP ou SVG.");
+                    this.value = "";
+                    return;
+                }
 
-            const urlTemporaria = URL.createObjectURL(arquivo);
+                if (arquivo.size > 5 * 1024 * 1024) {
+                    alert("A imagem deve ter no máximo 5 MB.");
+                    this.value = "";
+                    return;
+                }
 
-            previaBanner.src = urlTemporaria;
-            previaBanner.dataset.urlTemporaria = urlTemporaria;
-            previaBanner.hidden = false;
+                if (urlTemporaria) {
+                    URL.revokeObjectURL(urlTemporaria);
+                }
 
-            atualizarPrevia();
+                urlTemporaria = URL.createObjectURL(arquivo);
+
+                imagemPreview.src = urlTemporaria;
+                imagemPreview.hidden = false;
+
+                if (previewVazio) {
+                    previewVazio.hidden = true;
+                }
+
+                if (removerLogo) {
+                    removerLogo.checked = false;
+                }
+            });
+        }
+
+        if (removerLogo) {
+            removerLogo.addEventListener("change", function () {
+                if (this.checked) {
+                    imagemPreview.removeAttribute("src");
+                    imagemPreview.hidden = true;
+
+                    if (previewVazio) {
+                        previewVazio.hidden = false;
+                    }
+
+                    if (arquivoLogo) {
+                        arquivoLogo.value = "";
+                    }
+                } else {
+                    location.reload();
+                }
+            });
+        }
+
+        document.querySelectorAll(
+            'input[name="logo_formato"]'
+        ).forEach(function (radio) {
+            radio.addEventListener("change", atualizarPreview);
         });
 
-        atualizarPrevia();
+        [
+            nomeLoja,
+            mostrarNome,
+            layout,
+            tamanho,
+            ajuste,
+            borda,
+            bordaCor,
+            bordaEspessura
+        ].forEach(function (elemento) {
+            if (elemento) {
+                elemento.addEventListener("input", atualizarPreview);
+                elemento.addEventListener("change", atualizarPreview);
+            }
+        });
+
+        atualizarPreview();
     });
+</script>
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const form = document.querySelector('form.formulario-produto') || document.querySelector('form');
+        const keys = ["cor_tema", "cor_fundo", "cor_texto", "cor_texto_suave", "cor_borda", "cor_botao", "cor_botao_texto", "cor_sucesso", "cor_erro"];
+        const inputs = Object.fromEntries(keys.map(k => [k, document.getElementById(k)]));
+        const paletteSelect = document.getElementById("paleta");
+        const panel = document.getElementById("previewCoresLoja");
+        const warning = document.getElementById("avisoContraste");
+        const fixButton = document.getElementById("corrigirContraste");
+        const palettes = {{ paletas| tojson
+    }};
+
+    function luminance(hex) {
+        const raw = (hex || "#000000").replace("#", "");
+        const rgb = [0, 2, 4].map(i => parseInt(raw.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4));
+        return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+    }
+    function ratio(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+    function bestText(bg) { return ratio(bg, "#000000") >= ratio(bg, "#FFFFFF") ? "#000000" : "#FFFFFF"; }
+    function update() {
+        const c = Object.fromEntries(keys.map(k => [k, inputs[k] ? inputs[k].value : "#777777"]));
+        panel.style.setProperty("--preview-fundo", c.cor_fundo);
+        panel.style.setProperty("--preview-texto", c.cor_texto);
+        panel.style.setProperty("--preview-suave", c.cor_texto_suave);
+        panel.style.setProperty("--preview-tema", c.cor_tema);
+        panel.style.setProperty("--preview-borda", c.cor_borda);
+        panel.style.setProperty("--preview-botao", c.cor_botao);
+        panel.style.setProperty("--preview-botao-texto", c.cor_botao_texto);
+        const issues = [];
+        if (ratio(c.cor_texto, c.cor_fundo) < 4.5) issues.push("Texto principal: contraste abaixo de 4,5:1.");
+        if (ratio(c.cor_texto_suave, c.cor_fundo) < 4.5) issues.push("Texto secundário: contraste abaixo de 4,5:1.");
+        if (ratio(c.cor_botao_texto, c.cor_botao) < 4.5) issues.push("Texto dos botões: contraste abaixo de 4,5:1.");
+        warning.hidden = issues.length === 0;
+        warning.textContent = issues.length ? "Atenção: " + issues.join(" ") + " Corrija antes de salvar." : "Contraste adequado: textos e botões estão legíveis.";
+        warning.classList.toggle("contraste-ok", issues.length === 0);
+        return issues;
+    }
+    keys.forEach(k => {
+        if (inputs[k]) inputs[k].addEventListener("input", function () {
+            if (paletteSelect) paletteSelect.value = "";
+            update();
+        });
+    });
+    if (paletteSelect) paletteSelect.addEventListener("change", function () {
+        const palette = palettes[this.value];
+        if (!palette) return;
+        keys.forEach(k => { if (inputs[k] && palette[k]) inputs[k].value = palette[k]; });
+        update();
+    });
+    if (fixButton) fixButton.addEventListener("click", function () {
+        const bg = inputs.cor_fundo.value;
+        if (ratio(inputs.cor_texto.value, bg) < 4.5) inputs.cor_texto.value = bestText(bg);
+        if (ratio(inputs.cor_texto_suave.value, bg) < 4.5) inputs.cor_texto_suave.value = bestText(bg);
+        if (ratio(inputs.cor_botao_texto.value, inputs.cor_botao.value) < 4.5) inputs.cor_botao_texto.value = bestText(inputs.cor_botao.value);
+        update();
+    });
+    if (form) form.addEventListener("submit", function (event) {
+        const issues = update();
+        if (issues.length && !window.confirm("As cores escolhidas têm contraste insuficiente. O sistema ajustará as cores de texto ao salvar. Deseja continuar?")) event.preventDefault();
+    });
+    update();
+});
 </script>
 
 {% endblock %}

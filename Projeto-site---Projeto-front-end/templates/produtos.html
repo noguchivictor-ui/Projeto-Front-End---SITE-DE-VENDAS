@@ -1,113 +1,116 @@
 {% extends "base.html" %}
-
 {% block title %}Produtos{% endblock %}
-
 {% block content %}
-
 <div class="titulo-pagina">
-    <h1>Produtos</h1>
+  <h1>Produtos</h1>
+  <p>Gerencie o catálogo, estoque, promoções e os destaques da página inicial.</p>
 </div>
-
-<div class="acoes-topo" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-    <h2>Cadastrados</h2>
-
-    <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap;">
-        <a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">
-            Novo produto
-        </a>
-
-        <a href="{{ url_for('admin_categorias') }}" class="btn btn-secondary">
-            🏷 Cadastrar categoria
-        </a>
-    </div>
+<div class="acoes-topo" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0">
+  <h2>Cadastrados <small>({{ total }})</small></h2>
+  <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+    <a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">Novo produto</a>
+    <a href="{{ url_for('admin_categorias') }}" class="btn btn-secondary">Cadastrar categoria</a>
+  </div>
 </div>
-
+<form method="get" class="filtros-admin">
+  <input type="search" name="q" placeholder="Pesquisar pelo nome" value="{{ q }}">
+  <select name="filtro">
+    <option value="todos" {% if filtro=='todos' %}selected{% endif %}>Todos os produtos</option>
+    <option value="ativos" {% if filtro=='ativos' %}selected{% endif %}>Ativados</option>
+    <option value="inativos" {% if filtro=='inativos' %}selected{% endif %}>Desativados</option>
+    <option value="arquivados" {% if filtro=='arquivados' %}selected{% endif %}>Arquivados</option>
+    <option value="promocao" {% if filtro=='promocao' %}selected{% endif %}>Em promoção</option>
+    <option value="sem_estoque" {% if filtro=='sem_estoque' %}selected{% endif %}>Sem estoque</option>
+    <option value="estoque" {% if filtro=='estoque' %}selected{% endif %}>Com estoque</option>
+  </select>
+  <select name="categoria_id">
+    <option value="">Todas as categorias</option>{% for categoria in categorias %}<option
+      value="{{ categoria['id_categoria'] }}" {% if categoria_id==categoria['id_categoria'] %}selected{% endif %}>{{
+      categoria['nome_categoria'] }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-secondary">Filtrar</button>
+  <a href="{{ url_for('admin_produtos') }}" class="btn btn-secondary">Limpar</a>
+</form>
+<form id="bulk-action-form" method="post" action="{{ url_for('produtos_acao_massa') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="acoes-massa"><select name="acao" required>
+      <option value="">Ação em massa</option>
+      <option value="ativar">Ativar selecionados</option>
+      <option value="desativar">Desativar selecionados</option>
+      <option value="ativar_todos">Ativar TODOS os produtos</option>
+      <option value="desativar_todos">Desativar TODOS os produtos</option>
+    </select><button class="btn btn-secondary">Aplicar</button></div>
+</form>
 {% if produto %}
+<label class="selecionar-produto"><input type="checkbox" id="selecionar-todos"> Selecionar todos desta página</label>
 <div class="produtos-grid">
-    {% for produtos in produto %}
-    <div class="produto-card">
-
-        <div class="produto-imagem">
-            {% if produtos['imagem'] %}
-            <img src="{{ url_for('static', filename='imagens/' ~ produtos['imagem']) }}"
-                alt="Foto de {{ produtos['nome_produto'] }}">
-            {% else %}
-            <span>Sem foto</span>
-            {% endif %}
-        </div>
-
-        <div class="produto-info">
-            <h3>{{ produtos['nome_produto'] }}</h3>
-
-            <p class="descricao-produto">
-                {{ produtos['descricao'] or '' }}
-            </p>
-
-            <p class="produto-preco">
-                R$ {{ "%.2f"|format(produtos['preco']) }}
-            </p>
-
-            <p class="produto-estoque">
-                Estoque:
-                <strong>{{ produtos['estoque'] }}</strong>
-                unidades
-            </p>
-
-            <div class="produto-status">
-                {% if produtos['ativo'] == 1 %}
-                <span class="status-ativo">● Ativo</span>
-                {% else %}
-                <span class="status-inativo">● Inativo</span>
-                {% endif %}
-
-                {% if produtos['categoria_id'] %}
-                <span>Categoria: {{ produtos['nome_categoria'] }}</span>
-                {% else %}
-                <span>Sem categoria</span>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="produto-acoes">
-            <a href="{{ url_for('editar_produto', id_produtos=produtos['id_produto']) }}" class="btn btn-secondary">
-                Editar
-            </a>
-
-            <form action="{{ url_for('alterar_status_produto', id_produto=produtos['id_produto']) }}" method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-                {% if produtos['ativo'] == 1 %}
-                <button type="submit" class="btn btn-inativar">
-                    Desativar
-                </button>
-                {% else %}
-                <button type="submit" class="btn btn-ativar">
-                    Ativar
-                </button>
-                {% endif %}
-            </form>
-
-            <form action="{{ url_for('excluir_produto', id_produto=produtos['id_produto']) }}" method="POST"
-                onsubmit="return confirm('Tem certeza que deseja excluir este produto?');">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-                <button type="submit" class="btn btn-danger">
-                    Excluir
-                </button>
-            </form>
-        </div>
-
+  {% for produtos in produto %}
+  <article class="produto-card">
+    <label class="selecionar-produto"><input form="bulk-action-form" type="checkbox" name="produto_ids"
+        value="{{ produtos['id_produto'] }}"> Selecionar</label>
+    <div class="produto-imagem">{% if produtos['imagem'] %}<img
+        src="{{ url_for('static',filename='imagens/'+produtos['imagem']) }}"
+        alt="Foto de {{ produtos['nome_produto'] }}">{% else %}<span>Sem foto</span>{% endif %}</div>
+    <div class="produto-info">
+      <h3>{{ produtos['nome_produto'] }}</h3>
+      <p class="descricao-produto">{{ produtos['descricao'] or '' }}</p>
+      <p class="produto-preco">R$ {{ '%.2f'|format(produtos['preco']) }}</p>
+      <p class="produto-estoque">Estoque: <strong>{{ produtos['estoque'] }}</strong> unidades</p>
+      <div class="produto-status">{% if produtos['arquivado']|default(0) %}<span class="status-inativo">●
+          Arquivado</span>{% elif produtos['ativo'] == 1 %}<span class="status-ativo">● Ativo</span>{% else %}<span
+          class="status-inativo">● Inativo</span>{% endif %}<span>{{ produtos['nome_categoria'] or 'Sem categoria'
+          }}</span></div>
     </div>
-    {% endfor %}
+    <div class="produto-acoes">
+      <a href="{{ url_for('editar_produto',id_produtos=produtos['id_produto']) }}" class="btn btn-secondary">Editar</a>
+      <form action="{{ url_for('melhorias.destaque_toggle',produto_id=produtos['id_produto']) }}" method="post"><input
+          type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit">{{
+          'Remover dos destaques' if produtos['id_produto'] in destaques_ids else 'Destacar na inicial' }}</button>
+      </form>
+      {% if not produtos['arquivado']|default(0) %}<form
+        action="{{ url_for('alterar_status_produto',id_produto=produtos['id_produto']) }}" method="post"><input
+          type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button
+          class="btn {{ 'btn-inativar' if produtos['ativo'] else 'btn-ativar' }}" type="submit">{{ 'Desativar' if
+          produtos['ativo'] else 'Ativar' }}</button></form>{% else %}<span class="status-inativo">Arquivado</span>{%
+      endif %}
+      <form action="{{ url_for('excluir_produto',id_produto=produtos['id_produto']) }}" method="post"
+        onsubmit="return confirm('Tem certeza que deseja excluir este produto?');"><input type="hidden"
+          name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Excluir</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
 </div>
-{% else %}
-<div class="sem-produtos">
-    <h2>Nenhum produto cadastrado</h2>
+{% if paginas >= 1 %}
+<nav class="paginacao-admin" aria-label="Paginação de produtos">
+  <a href="{{ url_for('admin_produtos', pagina=pagina-1, q=q, filtro=filtro, categoria_id=categoria_id) }}" {% if pagina
+    <=1 %}aria-disabled="true" class="desativado" {% endif %}>Anterior</a>
+  {% for n in faixa_paginas %}<a class="{% if n == pagina %}atual{% endif %}"
+    href="{{ url_for('admin_produtos', pagina=n, q=q, filtro=filtro, categoria_id=categoria_id) }}">{{ n }}</a>{% endfor
+  %}
+  <a href="{{ url_for('admin_produtos', pagina=pagina+1, q=q, filtro=filtro, categoria_id=categoria_id) }}" {% if
+    pagina>= paginas %}aria-disabled="true" class="desativado"{% endif %}>Próxima</a>
+  <form method="get" class="pular-pagina">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="filtro" value="{{ filtro }}">
+    <input type="hidden" name="categoria_id" value="{{ categoria_id or '' }}">
 
-    <a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">
-        Novo produto
-    </a>
-</div>
-{% endif %}
+    <label for="ir-pagina-produtos">Página</label>
 
+    <input id="ir-pagina-produtos" type="number" name="pagina" min="1" max="{{ paginas }}" value="{{ pagina }}"
+      aria-label="Número da página">
+
+    <button type="submit" class="btn-ir-pagina" aria-label="Ir para página" title="Ir para página">
+      <span aria-hidden="true">→</span>
+    </button>
+  </form>
+</nav>{% endif %}
+{% else %}<div class="sem-produtos">
+  <h2>Nenhum produto encontrado</h2><a href="{{ url_for('cadastrar_produtos') }}" class="btn btn-primary">Novo
+    produto</a>
+</div>{% endif %}
+<script>
+  const marcarTodos = document.getElementById('selecionar-todos');
+  if (marcarTodos) { marcarTodos.addEventListener('change', function () { document.querySelectorAll('input[name="produto_ids"]').forEach(function (c) { c.checked = marcarTodos.checked; }); }); }
+</script>
 {% endblock %}

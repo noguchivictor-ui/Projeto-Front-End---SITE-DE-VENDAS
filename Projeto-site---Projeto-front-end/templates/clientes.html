@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}
-Clientes
-{% endblock %}
+{% block title %}Clientes{% endblock %}
 
 {% block content %}
 
@@ -14,10 +12,16 @@ Clientes
 
 <div class="acoes-topo">
 
-    <h2>Cadastrados</h2>
+    <h2>Cadastrados <small>({{ total }} registros)</small></h2>
 
 </div>
 
+<form method="get" class="filtros-admin"><input type="search" name="q" value="{{ q }}"
+        placeholder="Nome, e-mail ou CPF"><select name="filtro">
+        <option value="todos">Todos os clientes</option>
+        <option value="com_email" {% if filtro_cliente=='com_email' %}selected{% endif %}>Com e-mail</option>
+        <option value="sem_email" {% if filtro_cliente=='sem_email' %}selected{% endif %}>Sem e-mail</option>
+    </select><button class="btn btn-secondary">Pesquisar</button></form>
 {% if clientes %}
 
 <div class="clientes-tabela-container">
@@ -136,4 +140,27 @@ Clientes
 
 {% endif %}
 
+{% if paginas >= 1 %}
+<nav class="paginacao-admin" aria-label="Paginação de clientes">
+    <a href="{{ url_for('clientes', pagina=pagina-1, q=q, filtro=filtro_cliente) }}" {% if pagina <=1
+        %}aria-disabled="true" class="desativado" {% endif %}>Anterior</a>
+    {% for n in faixa_paginas %}<a class="{% if n == pagina %}atual{% endif %}"
+        href="{{ url_for('clientes', pagina=n, q=q, filtro=filtro_cliente) }}">{{ n }}</a>{% endfor %}
+    <a href="{{ url_for('clientes', pagina=pagina+1, q=q, filtro=filtro_cliente) }}" {% if pagina>= paginas
+        %}aria-disabled="true" class="desativado"{% endif %}>Próxima</a>
+    <form method="get" class="pular-pagina">
+        <input type="hidden" name="q" value="{{ q }}">
+        <input type="hidden" name="filtro" value="{{ filtro }}">
+        <input type="hidden" name="categoria_id" value="{{ categoria_id or '' }}">
+
+        <label for="ir-pagina-produtos">Página</label>
+
+        <input id="ir-pagina-produtos" type="number" name="pagina" min="1" max="{{ paginas }}" value="{{ pagina }}"
+            aria-label="Número da página">
+
+        <button type="submit" class="btn-ir-pagina" aria-label="Ir para página" title="Ir para página">
+            <span aria-hidden="true">→</span>
+        </button>
+    </form>
+</nav>{% endif %}
 {% endblock %}

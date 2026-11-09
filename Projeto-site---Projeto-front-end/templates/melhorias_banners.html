@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+
+{% block title %}Banners da loja{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Banners da página inicial</h1>
+    <p>Gerencie as imagens e os textos do carrossel principal da loja.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="painel-form">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>
+        Título
+        <input name="titulo" maxlength="120" placeholder="Ex: Uma nova coleção chegou">
+    </label>
+
+    <label>
+        Subtítulo
+        <input name="subtitulo" maxlength="200" placeholder="Ex: Confira nossas novidades">
+    </label>
+
+    <label>
+        Imagem para desktop
+        <input type="file" name="imagem_desktop" accept="image/png,image/jpeg,image/webp">
+    </label>
+
+    <label>
+        Imagem para mobile
+        <input type="file" name="imagem_mobile" accept="image/png,image/jpeg,image/webp">
+    </label>
+
+    <button class="btn btn-primary">
+        Adicionar banner
+    </button>
+
+</form>
+
+
+<div class="melhoria-grade banners-grade">
+
+    {% for b in banners %}
+
+    <article class="melhoria-card banner-admin-card" draggable="true" data-id="{{ b['id'] }}">
+
+        <div class="banner-admin-imagens">
+
+            <div>
+                <small>DESKTOP</small>
+                <img src="{{ url_for('static', filename='imagens/' + b['imagem_desktop']) }}"
+                    alt="{{ b['titulo'] or 'Banner desktop' }}">
+            </div>
+
+            <div>
+                <small>MOBILE</small>
+                <img src="{{ url_for('static', filename='imagens/' + b['imagem_mobile']) }}"
+                    alt="{{ b['titulo'] or 'Banner mobile' }}">
+            </div>
+
+        </div>
+
+        <h3>{{ b['titulo'] or 'Banner sem título' }}</h3>
+
+        <p>{{ b['subtitulo'] or '' }}</p>
+
+        <p class="banner-admin-status">
+            {{ 'Ativo' if b['ativo'] else 'Inativo' }}
+        </p>
+
+        <div class="banner-admin-acoes">
+
+            <a class="btn btn-secondary" href="{{ url_for('melhorias.banner_edit', id=b['id']) }}">
+                Editar
+            </a>
+
+            <form method="post" action="{{ url_for('melhorias.banner_status', id=b['id']) }}">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button class="btn btn-secondary">
+                    Ativar/desativar
+                </button>
+
+            </form>
+
+            <form method="post" action="{{ url_for('melhorias.banner_delete', id=b['id']) }}"
+                onsubmit="return confirm('Excluir banner?')">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button class="btn btn-danger">
+                    Excluir
+                </button>
+
+            </form>
+
+        </div>
+
+        <small class="banner-arrastar">
+            <span>⠿</span> Arraste para alterar a ordem
+        </small>
+
+    </article>
+
+    {% else %}
+
+    <p>Nenhum banner cadastrado.</p>
+
+    {% endfor %}
+
+</div>
+<script>
+
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const grade = document.querySelector('.banners-grade');
+
+        if (!grade) return;
+
+        let arrastado = null;
+
+        const cards = grade.querySelectorAll('.banner-admin-card');
+
+        cards.forEach(card => {
+
+            card.addEventListener('dragstart', function (e) {
+
+                arrastado = this;
+
+                this.classList.add('arrastando');
+
+                // Necessário para o arraste funcionar corretamente no Chrome.
+                e.dataTransfer.setData('text/plain', this.dataset.id);
+                e.dataTransfer.effectAllowed = 'move';
+
+            });
+
+            card.addEventListener('dragend', function () {
+
+                this.classList.remove('arrastando');
+
+                arrastado = null;
+
+            });
+
+            card.addEventListener('dragover', function (e) {
+
+                e.preventDefault();
+
+                if (!arrastado || arrastado === this) return;
+
+                const rect = this.getBoundingClientRect();
+
+                // Verifica se o mouse está antes ou depois do centro do card.
+                const centroY = rect.top + rect.height / 2;
+                const centroX = rect.left + rect.width / 2;
+
+                let depois;
+
+                if (Math.abs(e.clientY - centroY) < rect.height * 0.25) {
+                    depois = e.clientX > centroX;
+                } else {
+                    depois = e.clientY > centroY;
+                }
+
+                if (depois) {
+                    this.after(arrastado);
+                } else {
+                    this.before(arrastado);
+                }
+
+            });
+
+        });
+
+        // Permite soltar o banner na área da grade.
+        grade.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        });
+
+        grade.addEventListener('drop', async function (e) {
+
+            e.preventDefault();
+
+            if (!arrastado) return;
+
+            const ids = Array.from(
+                grade.querySelectorAll('.banner-admin-card')
+            ).map(card => card.dataset.id);
+
+            const token = document.querySelector(
+                'input[name="csrf_token"]'
+            )?.value;
+
+            try {
+
+                const resposta = await fetch(
+                    "{{ url_for('melhorias.banner_reordenar') }}",
+                    {
+                        method: 'POST',
+
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': token
+                        },
+
+                        body: JSON.stringify({
+                            ids: ids
+                        })
+                    }
+                );
+
+                const resultado = await resposta.json();
+
+                if (!resposta.ok || !resultado.sucesso) {
+
+                    alert(
+                        resultado.mensagem ||
+                        'Não foi possível salvar a ordem dos banners.'
+                    );
+
+                    location.reload();
+                    return;
+                }
+
+                // Atualiza a página para confirmar a ordem salva.
+                location.reload();
+
+            } catch (erro) {
+
+                console.error('Erro ao salvar a ordem:', erro);
+
+                alert('Erro ao salvar a ordem dos banners.');
+
+                location.reload();
+
+            }
+
+        });
+
+    });
+
+</script>
+{% endblock %}

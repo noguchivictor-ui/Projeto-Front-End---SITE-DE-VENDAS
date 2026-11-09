@@ -1,0 +1,287 @@
+
+{% extends 'loja_base.html' %}
+
+{% block title %}{{ combo['nome'] }}{% endblock %}
+
+{% block content %}
+
+<main class="produto-detalhe">
+
+    <!-- Galeria de imagens -->
+    <div class="detalhe-galeria">
+
+        <div class="detalhe-foto">
+
+            {% if combo['imagem'] %}
+                <img
+                    id="imagem-principal"
+                    src="{{ url_for('static', filename='imagens/' ~ combo['imagem']) }}"
+                    alt="{{ combo['nome'] }}"
+                >
+            {% elif imagens %}
+                <img
+                    id="imagem-principal"
+                    src="{{ url_for('static', filename='imagens/' ~ imagens[0]['arquivo']) }}"
+                    alt="{{ combo['nome'] }}"
+                >
+            {% else %}
+                <div class="imagem-placeholder">
+                    Imagem não disponível
+                </div>
+            {% endif %}
+
+        </div>
+
+        {% if combo['imagem'] or imagens %}
+
+            <div class="miniaturas-galeria">
+
+                {% if combo['imagem'] %}
+                    <button
+                        type="button"
+                        class="miniatura-galeria ativa"
+                        data-src="{{ url_for('static', filename='imagens/' ~ combo['imagem']) }}"
+                        aria-label="Foto principal"
+                        aria-pressed="true"
+                    >
+                        <img
+                            src="{{ url_for('static', filename='imagens/' ~ combo['imagem']) }}"
+                            alt="Foto principal"
+                        >
+                    </button>
+                {% endif %}
+
+                {% for imagem in imagens %}
+                    <button
+                        type="button"
+                        class="miniatura-galeria {% if not combo['imagem'] and loop.first %}ativa{% endif %}"
+                        data-src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}"
+                        aria-label="Foto adicional {{ loop.index }}"
+                        aria-pressed="{% if not combo['imagem'] and loop.first %}true{% else %}false{% endif %}"
+                    >
+                        <img
+                            src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}"
+                            alt="Foto adicional {{ loop.index }}"
+                        >
+                    </button>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Informações do combo -->
+    <div class="detalhe-info">
+
+        <p class="sobretitulo">
+            {{ loja.nome_loja }}
+        </p>
+
+        <h1>
+            {{ combo['nome'] }}
+        </h1>
+
+        <button
+            type="button"
+            class="favorito-produto favorito-detalhe"
+            data-id="{{ combo['id_combo'] }}"
+            data-nome="{{ combo['nome']|e }}"
+            data-url="{{ request.path }}"
+            aria-label="Adicionar aos favoritos"
+            aria-pressed="false"
+        >
+            ♡ Adicionar aos favoritos
+        </button>
+
+        <p class="descricao-produto-detalhe">
+            {{ combo['descricao'] or '' }}
+        </p>
+
+
+        <!-- Produtos incluídos -->
+        <section class="detalhe-combo-itens">
+
+            <h3>
+                O que vem neste combo?
+            </h3>
+
+            <ul class="combo-itens">
+
+                {% for item in combo['itens'] %}
+                    <li>
+                        <span>
+                            {{ item['qtd_no_combo'] }}×
+                            {{ item['nome_produto'] }}
+                        </span>
+                    </li>
+                {% else %}
+                    <li>
+                        Itens do combo não informados.
+                    </li>
+                {% endfor %}
+
+            </ul>
+
+        </section>
+
+
+        <!-- Preços -->
+        {% set preco_combo = combo['preco']|float %}
+        {% set valor_separado = combo['valor_separado']|float %}
+        {% set economia = valor_separado - preco_combo %}
+
+        <div class="detalhe-area-preco">
+
+            {% if economia > 0 %}
+
+                <span class="etiqueta-sale">
+                    COMBO ECONÔMICO
+                </span>
+
+                <s class="preco-antigo">
+                    R$ {{ '%.2f'|format(valor_separado)|replace('.', ',') }}
+                </s>
+
+            {% endif %}
+
+            <strong
+                class="detalhe-preco"
+                id="preco-combo"
+            >
+                R$ {{ '%.2f'|format(preco_combo)|replace('.', ',') }}
+            </strong>
+
+            {% if economia > 0 %}
+                <span class="etiqueta etiqueta-ok">
+                    Economize R$
+                    {{ '%.2f'|format(economia)|replace('.', ',') }}
+                </span>
+            {% endif %}
+
+        </div>
+
+
+        <!-- Disponibilidade -->
+        {% if combo['disponivel'] and combo['max_unidades']|int > 0 %}
+
+            <p class="estoque-detalhe">
+                {{ combo['max_unidades'] }} combo(s) disponível(is)
+            </p>
+
+            <!-- Adicionar ao carrinho -->
+            <form
+                method="POST"
+                action="{{ url_for('adicionar_combo_carrinho', id_combo=combo['id_combo']) }}"
+                class="form-personalizacao"
+                id="form-combo"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <label for="quantidade-combo">
+                    Quantidade
+                </label>
+
+                <input
+                    id="quantidade-combo"
+                    type="number"
+                    name="quantidade"
+                    value="1"
+                    min="1"
+                    max="{{ combo['max_unidades'] }}"
+                    required
+                >
+
+                <button
+                    class="btn btn-principal"
+                    type="submit"
+                >
+                    Adicionar ao carrinho
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <p class="estoque-detalhe">
+                Combo indisponível no momento.
+            </p>
+
+            <button
+                type="button"
+                class="btn btn-desativado"
+                disabled
+            >
+                Indisponível
+            </button>
+
+        {% endif %}
+
+    </div>
+
+</main>
+
+
+<!-- Galeria de imagens -->
+<script>
+(function () {
+
+    const imagemPrincipal = document.getElementById(
+        'imagem-principal'
+    );
+
+    const miniaturas = document.querySelectorAll(
+        '.miniatura-galeria'
+    );
+
+    if (!imagemPrincipal || !miniaturas.length) {
+        return;
+    }
+
+    miniaturas.forEach(function (botao) {
+
+        botao.addEventListener('click', function (evento) {
+
+            evento.preventDefault();
+
+            const novaImagem = this.dataset.src;
+
+            if (!novaImagem) {
+                return;
+            }
+
+            imagemPrincipal.src = novaImagem;
+
+            miniaturas.forEach(function (miniatura) {
+
+                miniatura.classList.remove('ativa');
+
+                miniatura.setAttribute(
+                    'aria-pressed',
+                    'false'
+                );
+
+            });
+
+            this.classList.add('ativa');
+
+            this.setAttribute(
+                'aria-pressed',
+                'true'
+            );
+
+        });
+
+    });
+
+})();
+</script>
+
+{% endblock %}

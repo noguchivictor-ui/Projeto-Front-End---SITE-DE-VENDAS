@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
         rel="stylesheet"
     >
 
@@ -47,7 +47,9 @@
                class="{{ 'ativo' if ep in ('admin_listar_combos', 'admin_cadastrar_combo', 'admin_editar_combo') }}">Combos</a>
 
             <a href="{{ url_for('admin_promocoes') }}"
-               class="{{ 'ativo' if ep == 'admin_promocoes' }}">Promoções</a>
+               class="{{ 'ativo' if ep == 'admin_promocoes' }}">Promoções individuais</a>
+            <a href="{{ url_for('melhorias.promo_geral') }}">Promoção geral</a>
+            <a href="{{ url_for('melhorias.banners') }}">Banners da loja</a>
 
             <a href="{{ url_for('admin_personalizar') }}"
                class="{{ 'ativo' if ep == 'admin_personalizar' }}">Aparência</a>
@@ -55,7 +57,8 @@
                class="{{ 'ativo' if ep == 'admin_pix' }}">Pix</a>
 
             <a href="{{ url_for('admin_frete') }}"
-               class="{{ 'ativo' if ep == 'admin_frete' }}">Frete</a>
+               class="{{ 'ativo' if ep == 'admin_frete' }}">Frete e entrega</a>
+            <a href="{{ url_for('melhorias.frete_modalidade') }}">Modalidade de entrega</a>
             <a href="{{ url_for('admin_conta') }}"
                class="{{ 'ativo' if ep == 'admin_conta' }}">Minha conta</a>
         </nav>

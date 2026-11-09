@@ -9,174 +9,952 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
         rel="stylesheet">
 
     <link rel="stylesheet" href="{{ url_for('static', filename='loja.css') }}">
     <link rel="stylesheet" href="{{ url_for('loja_tema_css') }}">
-
 </head>
 
 <body class="fonte-h1-{{ loja.fonte_h1|default('familjen') }}">
-    <header class="topo">
-        <div class="topo-interno">
 
-            <details class="menu-categorias">
-                <summary aria-label="Abrir categorias" title="Categorias">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" aria-hidden="true">
-                        <path d="M4 6h16"></path>
-                        <path d="M4 12h16"></path>
-                        <path d="M4 18h16"></path>
-                    </svg>
-                </summary>
+    <div class="estrutura-site">
 
-                <div class="menu-categorias-painel">
-                    <strong>Categorias</strong>
-
-                    <a href="{{ url_for('produtos') }}">
-                        Produtos
-                    </a>
-
-                    {% for categoria in categorias_loja %}
-                    <a href="{{ url_for(
-                        'produtos',
-                        categoria_id=categoria['id_categoria']
-                    ) }}">
-                        {{ categoria['nome_categoria'] }}
-                    </a>
-                    {% else %}
-                    <span class="categorias-vazio">
-                        Nenhuma categoria cadastrada
-                    </span>
-                    {% endfor %}
-                </div>
-            </details>
-
-            <a href="{{ url_for('index') }}" class="marca">
-                <span class="marca-selo" aria-hidden="true">
-                    {{ loja.nome_loja[:1]|upper }}
+        <!-- PROMOÇÃO GERAL -->
+        {% if promocao_geral_ativa %}
+        <div class="faixa-promocao-geral">
+            <div class="faixa-promocao-conteudo">
+                <span class="faixa-promocao-texto">
+                    <strong>SALE</strong>
+                    Promoção especial!
+                    Aproveite {{ promocao_geral_ativa['percentual']|round|int }}% OFF
+                    em produtos selecionados.
                 </span>
-                <span class="marca-nome">{{ loja.nome_loja }}</span>
-            </a>
 
-            <nav class="menu" aria-label="Navegação principal">
-                {% if session.get('cliente_id') %}
-                <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
-                {% endif %}
-            </nav>
-
-            <form method="GET" action="{{ url_for('produtos') }}" class="busca-topo" role="search">
-                <label for="q" class="sr-only">Buscar</label>
-                <input type="search" id="q" name="q" value="{{ request.args.get('q', '') }}"
-                    placeholder="Buscar produtos">
-                <button type="submit" aria-label="Buscar">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-3.5-3.5" />
-                    </svg>
-                </button>
-            </form>
-
-            <div class="topo-acoes">
-                <div class="conta-cliente-topo">
-                    {% if session.get('cliente_id') %}
-                    <span class="conta-cliente-saudacao">
-                        {{ session.get('cliente_nome', 'Cliente') }}
-                    </span>
-
-                    <a href="{{ url_for('alterar_senha_cliente') }}" class="atalho-conta">
-                        Alterar senha
-                    </a>
-
-                    <form method="POST" action="{{ url_for('logout_cliente') }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn-sair-topo">
-                            Sair
-                        </button>
-                    </form>
-                    {% else %}
-                    <a href="{{ url_for('login_cliente') }}" class="atalho-conta">
-                        Entrar
-                    </a>
-                    <a href="{{ url_for('cadastro_cliente') }}" class="atalho-cadastro">
-                        Criar conta
-                    </a>
-                    {% endif %}
-                </div>
-
-                <a href="{{ url_for('carrinho') }}" class="atalho-carrinho" aria-label="Abrir carrinho">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2-1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
-                        <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-                    </svg>
-
-                    {% if qtd_carrinho|default(0)|int > 0 %}
-                    <span class="contador">{{ qtd_carrinho }}</span>
-                    {% endif %}
+                <a href="{{ url_for('produtos') }}" class="faixa-promocao-link">
+                    Comprar agora →
                 </a>
             </div>
-
-        </div>
-    </header>
-
-    <main>
-        {% with mensagens = get_flashed_messages(with_categories=true) %}
-        {% if mensagens %}
-        <div class="avisos">
-            {% for categoria, mensagem in mensagens %}
-            <p class="aviso aviso-{{ categoria }}" role="status">
-                {{ mensagem }}
-            </p>
-            {% endfor %}
         </div>
         {% endif %}
-        {% endwith %}
 
-        {% block hero %}{% endblock %}
+        <!-- CABEÇALHO -->
+        <header class="topo">
+            <div class="topo-interno">
 
-        <div class="pagina">
-            {% block content %}{% endblock %}
-        </div>
-    </main>
+                <!-- MENU DE CATEGORIAS -->
+                <details class="menu-categorias">
+                    <summary aria-label="Abrir categorias" title="Categorias">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M4 6h16"></path>
+                            <path d="M4 12h16"></path>
+                            <path d="M4 18h16"></path>
+                        </svg>
+                    </summary>
 
-    <footer class="rodape">
-        <section class="faixa-info rodape-info" aria-label="Informações da loja">
-            <div>Estoque atualizado em tempo real</div>
-            <div>Altere seu carrinho antes de finalizar</div>
-            <div>Acompanhe seu pedido após a compra</div>
+                    <div class="menu-categorias-painel">
+                        <strong>Categorias</strong>
+
+                        <a href="{{ url_for('produtos') }}">Produtos</a>
+
+                        {% for categoria in categorias_loja %}
+                        <a href="{{ url_for('produtos', categoria_id=categoria['id_categoria']) }}">
+                            {{ categoria['nome_categoria'] }}
+                        </a>
+                        {% else %}
+                        <span class="categorias-vazio">
+                            Nenhuma categoria cadastrada
+                        </span>
+                        {% endfor %}
+                    </div>
+                </details>
+
+                <!-- LOGO DA LOJA -->
+                {% set logo_layout = loja.get('logo_layout', 'horizontal') %}
+                {% set logo_formato = loja.get('logo_formato', 'quadrado') %}
+                {% set logo_tamanho = loja.get('logo_tamanho', 100)|int %}
+                {% set logo_borda = loja.get('logo_borda', '0') %}
+                {% set logo_borda_espessura = loja.get('logo_borda_espessura', 0)|int %}
+                {% set logo_borda_cor = loja.get('logo_borda_cor', '#D9D9D9') %}
+                {% set logo_ajuste = loja.get('logo_ajuste', 'contain') %}
+
+                <a href="{{ url_for('index') }}" class="marca marca-layout-{{ logo_layout }}">
+
+                    {% if loja.logo %}
+                    <span class="marca-logo-container formato-{{ logo_formato }}" style="
+                        width: {{ [40, [logo_tamanho, 200]|min]|max }}px;
+                        height: {{ [40, [logo_tamanho, 200]|min]|max }}px;
+                        {% if logo_borda == '1' and logo_borda_espessura > 0 %}
+                        border: {{ [0, [logo_borda_espessura, 8]|min]|max }}px solid {{ logo_borda_cor }};
+                        {% else %}
+                        border: none;
+                        {% endif %}
+                    ">
+                        <img class="marca-logo" src="{{ url_for('static', filename='imagens/' + loja.logo) }}"
+                            alt="Logo {{ loja.nome_loja }}"
+                            style="object-fit: {{ 'cover' if logo_ajuste == 'cover' else 'contain' }};">
+                    </span>
+                    {% endif %}
+
+                    {% if loja.get('mostrar_nome', '1') != '0' and logo_layout != 'somente_logo' %}
+                    <span class="marca-nome">{{ loja.nome_loja }}</span>
+                    {% endif %}
+
+                </a>
+
+                <!-- NAVEGAÇÃO -->
+                <nav class="menu" aria-label="Navegação principal">
+                    {% if session.get('cliente_id') %}
+                    <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
+                    {% endif %}
+                </nav>
+
+                <!-- BUSCA -->
+                <form method="GET" action="{{ url_for('produtos') }}" class="busca-topo" role="search">
+
+                    <label for="q" class="sr-only">Buscar</label>
+
+                    <input type="search" id="q" name="q" value="{{ request.args.get('q', '') }}"
+                        placeholder="Buscar produtos">
+
+                    <button type="submit" aria-label="Buscar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                    </button>
+                </form>
+
+                <!-- AÇÕES DO CLIENTE -->
+                <div class="topo-acoes">
+
+                    <div class="conta-cliente-topo">
+
+                        {% if session.get('cliente_id') %}
+
+                        <span class="conta-cliente-saudacao">
+                            {{ session.get('cliente_nome', 'Cliente') }}
+                        </span>
+
+                        <a href="{{ url_for('alterar_senha_cliente') }}" class="atalho-conta">
+                            Alterar senha
+                        </a>
+
+                        <form method="POST" action="{{ url_for('logout_cliente') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <button type="submit" class="btn-sair-topo">
+                                Sair
+                            </button>
+                        </form>
+
+                        {% else %}
+
+                        <a href="{{ url_for('login_cliente') }}" class="atalho-conta">
+                            Entrar
+                        </a>
+
+                        <a href="{{ url_for('cadastro_cliente') }}" class="atalho-cadastro">
+                            Criar conta
+                        </a>
+
+                        {% endif %}
+
+                    </div>
+
+                    <!-- FAVORITOS -->
+                    <button type="button" class="atalho-favoritos" id="abrir-favoritos" aria-label="Abrir favoritos"
+                        aria-expanded="false">
+
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path
+                                d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                        </svg>
+
+                        <span id="contador-favoritos">0</span>
+                    </button>
+
+                    <!-- CARRINHO -->
+                    <a href="{{ url_for('carrinho') }}" class="atalho-carrinho" aria-label="Abrir carrinho">
+
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2-1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
+                            <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+                        </svg>
+
+                        {% if qtd_carrinho|default(0)|int > 0 %}
+                        <span class="contador">{{ qtd_carrinho }}</span>
+                        {% endif %}
+
+                    </a>
+
+                </div>
+            </div>
+        </header>
+
+        <!-- PAINEL DE FAVORITOS -->
+        <aside class="painel-favoritos" id="painel-favoritos" hidden aria-label="Produtos favoritos">
+
+            <div class="painel-favoritos-topo">
+                <strong>Seus favoritos</strong>
+
+                <button type="button" id="fechar-favoritos" aria-label="Fechar">
+                    ×
+                </button>
+            </div>
+
+            <div id="lista-favoritos">
+                <p>Você ainda não salvou produtos.</p>
+            </div>
+        </aside>
+
+        <!-- CONTEÚDO PRINCIPAL -->
+        <main class="conteudo-principal">
+
+            {% with mensagens = get_flashed_messages(with_categories=true) %}
+            {% if mensagens %}
+            <div class="avisos">
+                {% for categoria, mensagem in mensagens %}
+                <p class="aviso aviso-{{ categoria }}" role="status">
+                    {{ mensagem }}
+                </p>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% block hero %}{% endblock %}
+
+            <div class="pagina">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+
+        <!-- RODAPÉ -->
+        {% set whatsapp = somente_digitos(loja.pix_whatsapp or '') %}
+        {% set whatsapp_ativo = loja.get('pix_whatsapp_ativo', '1') == '1' %}
+
+        <footer class="rodape">
+
+            <section class="faixa-info rodape-info" aria-label="Informações da loja">
+                <div>Estoque atualizado em tempo real</div>
+                <div>Altere seu carrinho antes de finalizar</div>
+                <div>Acompanhe seu pedido após a compra</div>
+            </section>
+
+            <div class="rodape-interno rodape-colunas">
+
+                <div>
+                    <span class="rodape-marca">{{ loja.nome_loja }}</span>
+
+                    <p>
+                        Uma experiência de compra pensada em cada detalhe.
+                    </p>
+                </div>
+
+                <nav aria-label="Institucional">
+                    <strong>Explore</strong>
+
+                    <a href="{{ url_for('produtos') }}">Todos os produtos</a>
+
+                    {% if session.get('cliente_id') %}
+                    <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
+                    {% endif %}
+
+                    <a href="{{ url_for('carrinho') }}">Carrinho</a>
+                </nav>
+
+                <nav aria-label="Atendimento">
+                    <strong>Atendimento</strong>
+
+                    {% if whatsapp_ativo and whatsapp %}
+                    <a href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener noreferrer">
+                        Fale pelo WhatsApp
+                    </a>
+                    {% endif %}
+
+                    <a href="{{ url_for('login_cliente') }}">Minha conta</a>
+                </nav>
+
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- MODAL DE PERSONALIZAÇÃO -->
+    <div class="modal-opcoes" id="modal-opcoes" aria-hidden="true" hidden>
+
+        <div class="modal-opcoes-fundo" data-fechar-modal></div>
+
+        <section class="modal-opcoes-conteudo" role="dialog" aria-modal="true" aria-labelledby="modal-opcoes-titulo">
+
+            <header class="modal-opcoes-topo">
+                <div>
+                    <span class="modal-opcoes-subtitulo">
+                        PERSONALIZE SEU PEDIDO
+                    </span>
+
+                    <h2 id="modal-opcoes-titulo">
+                        Escolha suas opções
+                    </h2>
+                </div>
+
+                <button type="button" class="modal-opcoes-fechar" data-fechar-modal aria-label="Fechar">
+                    ×
+                </button>
+            </header>
+
+            <div class="modal-opcoes-corpo">
+                <h3 id="modal-produto-nome"></h3>
+
+                <div id="modal-grupos-opcoes"></div>
+
+                <p id="modal-opcoes-erro" class="modal-opcoes-erro" role="alert" hidden></p>
+            </div>
+
+            <footer class="modal-opcoes-rodape">
+                <div class="modal-opcoes-total">
+                    <span>Total</span>
+                    <strong id="modal-preco-total">R$ 0,00</strong>
+                </div>
+
+                <button type="button" id="modal-confirmar-opcoes" class="modal-opcoes-confirmar">
+                    Adicionar ao carrinho
+                </button>
+            </footer>
+
         </section>
+    </div>
 
-        <div class="rodape-interno">
-            <span class="rodape-marca">{{ loja.nome_loja }}</span>
-
-            <nav aria-label="Rodapé">
-                <a href="{{ url_for('produtos') }}">Produtos</a>
-
-                {% if session.get('cliente_id') %}
-                <a href="{{ url_for('meus_pedidos') }}">Meus pedidos</a>
-                {% endif %}
-
-                <a href="{{ url_for('carrinho') }}">Carrinho</a>
-            </nav>
-        </div>
-    </footer>
-
-    {% set whatsapp = somente_digitos(loja.pix_whatsapp or '') %}
-
-    {% if whatsapp %}
+    <!-- WHATSAPP FLUTUANTE -->
+    {% if whatsapp_ativo and whatsapp %}
     <a class="whatsapp-flutuante"
         href="https://wa.me/{{ whatsapp }}?text=Ol%C3%A1%2C%20gostaria%20de%20tirar%20uma%20d%C3%BAvida."
         target="_blank" rel="noopener noreferrer" aria-label="Conversar com a loja pelo WhatsApp"
         title="Fale conosco pelo WhatsApp">
+
         <svg viewBox="0 0 32 32" aria-hidden="true">
             <path fill="currentColor"
                 d="M16 3.2A12.7 12.7 0 0 0 5 22.2l-1.7 6.2 6.3-1.7A12.8 12.8 0 1 0 16 3.2Zm0 23.2c-2 0-4-.5-5.7-1.6l-.4-.2-3.7 1 1-3.6-.3-.4A10.4 10.4 0 1 1 16 26.4Zm5.7-7.8c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.7l.5-.5.3-.5c.1-.2 0-.4 0-.5l-1-2.3c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.2 3.4 5.4 4.7.8.3 1.4.5 1.8.6.8.2 1.5.2 2.1.1.7-.1 1.8-.7 2.1-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.5Z" />
         </svg>
     </a>
     {% endif %}
+
+    <!-- JAVASCRIPT DOS FAVORITOS -->
+    <script>
+        (function () {
+            const key = 'loja_favoritos';
+
+            const painel = document.getElementById('painel-favoritos');
+            const abrir = document.getElementById('abrir-favoritos');
+            const fechar = document.getElementById('fechar-favoritos');
+            const contador = document.getElementById('contador-favoritos');
+            const lista = document.getElementById('lista-favoritos');
+
+            if (!painel || !abrir || !contador || !lista) return;
+
+            function ler() {
+                try {
+                    return JSON.parse(localStorage.getItem(key) || '[]');
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function salvar(items) {
+                localStorage.setItem(key, JSON.stringify(items));
+                atualizar();
+            }
+
+            function atualizar() {
+                const items = ler();
+
+                contador.textContent = items.length;
+
+                document.querySelectorAll('.favorito-produto').forEach(b => {
+                    const ativo = items.some(
+                        x => String(x.id) === String(b.dataset.id)
+                    );
+
+                    b.classList.toggle('favoritado', ativo);
+                    b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+                    b.setAttribute(
+                        'aria-label',
+                        ativo ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
+                    );
+                });
+
+                if (!items.length) {
+                    lista.innerHTML = '<p>Você ainda não salvou produtos.</p>';
+                    return;
+                }
+
+                lista.innerHTML = '';
+
+                items.forEach(item => {
+                    const a = document.createElement('a');
+                    a.href = item.url;
+                    a.textContent = item.nome;
+
+                    const linha = document.createElement('div');
+                    linha.className = 'favorito-item';
+                    linha.appendChild(a);
+
+                    lista.appendChild(linha);
+                });
+            }
+
+            document.querySelectorAll('.favorito-produto').forEach(b => {
+                b.addEventListener('click', () => {
+                    const items = ler();
+
+                    const idx = items.findIndex(
+                        x => String(x.id) === String(b.dataset.id)
+                    );
+
+                    if (idx >= 0) {
+                        items.splice(idx, 1);
+                    } else {
+                        items.push({
+                            id: b.dataset.id,
+                            nome: b.dataset.nome,
+                            url: b.dataset.url
+                        });
+                    }
+
+                    salvar(items);
+                });
+            });
+
+            abrir.addEventListener('click', () => {
+                painel.hidden = !painel.hidden;
+
+                abrir.setAttribute(
+                    'aria-expanded',
+                    painel.hidden ? 'false' : 'true'
+                );
+            });
+
+            fechar?.addEventListener('click', () => {
+                painel.hidden = true;
+                abrir.setAttribute('aria-expanded', 'false');
+            });
+
+            atualizar();
+        })();
+    </script>
+
+    <!-- JAVASCRIPT DO MODAL DE OPÇÕES -->
+    <script>
+        (function () {
+            const modal = document.getElementById('modal-opcoes');
+
+            if (!modal) return;
+
+            const nomeProduto = document.getElementById('modal-produto-nome');
+            const gruposContainer = document.getElementById('modal-grupos-opcoes');
+            const precoTotal = document.getElementById('modal-preco-total');
+            const mensagemErro = document.getElementById('modal-opcoes-erro');
+            const botaoConfirmar = document.getElementById('modal-confirmar-opcoes');
+            const botaoCarrinho = document.querySelector('.atalho-carrinho');
+
+            let formularioAtual = null;
+            let dadosProduto = null;
+            let formularioAnterior = null;
+            let precoBase = 0;
+            let enviando = false;
+            let carregandoOpcoes = false;
+
+            function formatarPreco(valor) {
+                return Number(valor).toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL'
+                });
+            }
+
+            // =====================================================
+            // AVISOS NA PÁGINA
+            // =====================================================
+
+            function mostrarAvisoPagina(mensagem, categoria = 'erro') {
+                const principal = document.querySelector('.conteudo-principal');
+
+                if (!principal) return;
+
+                let avisos = principal.querySelector('.avisos');
+
+                if (!avisos) {
+                    avisos = document.createElement('div');
+                    avisos.className = 'avisos';
+                    principal.prepend(avisos);
+                }
+
+                const aviso = document.createElement('p');
+
+                aviso.className = 'aviso aviso-' + categoria;
+                aviso.setAttribute('role', 'status');
+                aviso.textContent = mensagem;
+
+                avisos.prepend(aviso);
+
+                aviso.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'nearest'
+                });
+            }
+
+            // =====================================================
+            // ABRIR E FECHAR MODAL
+            // =====================================================
+
+            function abrirModal() {
+                formularioAnterior = document.activeElement;
+
+                modal.hidden = false;
+                modal.setAttribute('aria-hidden', 'false');
+
+                document.body.classList.add('modal-opcoes-aberto');
+
+                modal.querySelector('.modal-opcoes-fechar')?.focus();
+            }
+
+            function fecharModal() {
+                if (enviando) return;
+
+                modal.hidden = true;
+                modal.setAttribute('aria-hidden', 'true');
+
+                document.body.classList.remove('modal-opcoes-aberto');
+
+                formularioAtual = null;
+                dadosProduto = null;
+
+                botaoConfirmar.disabled = false;
+                botaoConfirmar.textContent = 'Adicionar ao carrinho';
+
+                formularioAnterior?.focus();
+                formularioAnterior = null;
+            }
+
+            modal.querySelectorAll('[data-fechar-modal]').forEach(botao => {
+                botao.addEventListener('click', fecharModal);
+            });
+
+            document.addEventListener('keydown', function (evento) {
+                if (
+                    evento.key === 'Escape' &&
+                    !modal.hidden &&
+                    !enviando
+                ) {
+                    fecharModal();
+                }
+            });
+
+            // =====================================================
+            // ERROS
+            // =====================================================
+
+            function mostrarErro(mensagem) {
+                mensagemErro.textContent = mensagem;
+                mensagemErro.hidden = false;
+            }
+
+            function limparErro() {
+                mensagemErro.textContent = '';
+                mensagemErro.hidden = true;
+            }
+
+            // =====================================================
+            // CALCULAR PREÇO
+            // =====================================================
+
+            function calcularTotal() {
+                let totalUnitario = precoBase;
+
+                gruposContainer.querySelectorAll('input:checked').forEach(input => {
+                    totalUnitario += Number(input.dataset.preco || 0);
+                });
+
+                const quantidade = Number(
+                    formularioAtual?.querySelector('[name="quantidade"]')?.value || 1
+                );
+
+                const total = totalUnitario * quantidade;
+
+                precoTotal.textContent = formatarPreco(total);
+            }
+
+            // =====================================================
+            // MONTAR OPÇÕES
+            // =====================================================
+
+            function montarGrupos(grupos) {
+                gruposContainer.innerHTML = '';
+
+                grupos.forEach(grupo => {
+                    const bloco = document.createElement('section');
+                    bloco.className = 'modal-grupo';
+
+                    const titulo = document.createElement('div');
+                    titulo.className = 'modal-grupo-titulo';
+
+                    const nome = document.createElement('strong');
+                    nome.textContent = grupo.nome;
+
+                    const obrigatoriedade = document.createElement('span');
+
+                    obrigatoriedade.textContent = grupo.obrigatorio
+                        ? 'Obrigatório'
+                        : 'Opcional';
+
+                    titulo.appendChild(nome);
+                    titulo.appendChild(obrigatoriedade);
+
+                    bloco.appendChild(titulo);
+
+                    const opcoes = Array.isArray(grupo.opcoes)
+                        ? grupo.opcoes
+                        : [];
+
+                    if (!opcoes.length) {
+                        const vazio = document.createElement('p');
+
+                        vazio.className = 'modal-grupo-vazio';
+                        vazio.textContent = 'Nenhuma opção disponível.';
+
+                        bloco.appendChild(vazio);
+                    }
+
+                    opcoes.forEach(opcao => {
+                        const label = document.createElement('label');
+                        label.className = 'modal-opcao';
+
+                        const esquerda = document.createElement('span');
+                        esquerda.className = 'modal-opcao-esquerda';
+
+                        const input = document.createElement('input');
+
+                        input.type = grupo.tipo === 'unica'
+                            ? 'radio'
+                            : 'checkbox';
+
+                        input.name = 'opcao_' + grupo.id;
+                        input.value = opcao.id;
+                        input.dataset.preco = Number(opcao.preco || 0);
+                        input.dataset.grupoId = grupo.id;
+
+                        const nomeOpcao = document.createElement('span');
+                        nomeOpcao.className = 'modal-opcao-nome';
+                        nomeOpcao.textContent = opcao.nome;
+
+                        esquerda.appendChild(input);
+                        esquerda.appendChild(nomeOpcao);
+
+                        const preco = document.createElement('span');
+                        preco.className = 'modal-opcao-preco';
+
+                        const valorOpcao = Number(opcao.preco || 0);
+
+                        preco.textContent = valorOpcao > 0
+                            ? '+ ' + formatarPreco(valorOpcao)
+                            : '+ R$ 0,00';
+
+                        label.appendChild(esquerda);
+                        label.appendChild(preco);
+
+                        bloco.appendChild(label);
+
+                        input.addEventListener('change', function () {
+                            limparErro();
+                            calcularTotal();
+                        });
+                    });
+
+                    gruposContainer.appendChild(bloco);
+                });
+
+                calcularTotal();
+            }
+
+            // =====================================================
+            // VALIDAR GRUPOS OBRIGATÓRIOS
+            // =====================================================
+
+            function validarGrupos() {
+                if (!dadosProduto || !Array.isArray(dadosProduto.grupos)) {
+                    mostrarErro('Não foi possível carregar as opções.');
+                    return false;
+                }
+
+                for (const grupo of dadosProduto.grupos) {
+                    if (!grupo.obrigatorio) continue;
+
+                    const selecionada = gruposContainer.querySelector(
+                        'input[name="opcao_' + grupo.id + '"]:checked'
+                    );
+
+                    if (!selecionada) {
+                        mostrarErro(
+                            'Selecione uma opção em "' + grupo.nome + '".'
+                        );
+
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            // =====================================================
+            // ATUALIZAR CONTADOR DO CARRINHO
+            // =====================================================
+
+            function atualizarCarrinho(quantidade) {
+                if (!botaoCarrinho) return;
+
+                let contador = botaoCarrinho.querySelector('.contador');
+
+                if (quantidade > 0) {
+                    if (!contador) {
+                        contador = document.createElement('span');
+                        contador.className = 'contador';
+                        botaoCarrinho.appendChild(contador);
+                    }
+
+                    contador.textContent = quantidade;
+
+                } else if (contador) {
+                    contador.remove();
+                }
+            }
+
+            // =====================================================
+            // ENVIAR PARA O CARRINHO
+            // =====================================================
+
+            async function enviarCarrinho(formulario, comOpcoes = false) {
+                if (enviando) return;
+
+                enviando = true;
+
+                if (comOpcoes) {
+                    botaoConfirmar.disabled = true;
+                    botaoConfirmar.textContent = 'Adicionando...';
+                }
+
+                try {
+                    const dados = new FormData(formulario);
+
+                    // Adiciona somente as opções selecionadas.
+                    if (comOpcoes) {
+                        gruposContainer.querySelectorAll('input:checked').forEach(input => {
+                            dados.append(input.name, input.value);
+                        });
+                    }
+
+                    const resposta = await fetch(formulario.action, {
+                        method: 'POST',
+                        body: dados,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    let resultado;
+
+                    try {
+                        resultado = await resposta.json();
+                    } catch {
+                        throw new Error(
+                            'O servidor não retornou uma resposta válida. Tente novamente.'
+                        );
+                    }
+
+                    if (!resposta.ok || !resultado.sucesso) {
+                        throw new Error(
+                            resultado.mensagem ||
+                            'Não foi possível adicionar o produto ao carrinho.'
+                        );
+                    }
+
+                    atualizarCarrinho(resultado.quantidade_carrinho);
+
+                    // Fecha o modal depois do sucesso.
+                    if (comOpcoes) {
+                        modal.hidden = true;
+                        modal.setAttribute('aria-hidden', 'true');
+
+                        document.body.classList.remove('modal-opcoes-aberto');
+
+                        formularioAnterior?.focus();
+                        formularioAnterior = null;
+                    }
+
+                    formularioAtual = null;
+                    dadosProduto = null;
+
+                    mostrarAvisoPagina(
+                        resultado.mensagem || 'Produto adicionado ao carrinho!',
+                        'success'
+                    );
+
+                } catch (erro) {
+                    if (comOpcoes && !modal.hidden) {
+                        mostrarErro(erro.message);
+                    } else {
+                        mostrarAvisoPagina(erro.message, 'erro');
+                    }
+
+                } finally {
+                    enviando = false;
+
+                    botaoConfirmar.disabled = false;
+                    botaoConfirmar.textContent = 'Adicionar ao carrinho';
+                }
+            }
+
+            // =====================================================
+            // INTERCEPTAR FORMULÁRIOS DOS CARDS
+            // =====================================================
+
+            document.addEventListener('submit', async function (evento) {
+                const formulario = evento.target.closest(
+                    '.form-adicionar-carrinho[data-ajax-carrinho="true"]'
+                );
+
+                if (!formulario) return;
+
+                evento.preventDefault();
+
+                if (enviando || carregandoOpcoes) return;
+
+                const campoQuantidade = formulario.querySelector(
+                    '[name="quantidade"]'
+                );
+
+                const quantidade = Number(campoQuantidade?.value || 0);
+
+                if (!Number.isInteger(quantidade) || quantidade < 1) {
+                    mostrarAvisoPagina(
+                        'Informe uma quantidade válida.',
+                        'erro'
+                    );
+
+                    campoQuantidade?.focus();
+                    return;
+                }
+
+                if (!formulario.dataset.opcoesUrl) {
+                    mostrarAvisoPagina(
+                        'Não foi possível localizar as opções do produto.',
+                        'erro'
+                    );
+                    return;
+                }
+
+                formularioAtual = formulario;
+
+                precoBase = Number(formulario.dataset.preco || 0);
+
+                limparErro();
+
+                carregandoOpcoes = true;
+
+                try {
+                    const resposta = await fetch(
+                        formulario.dataset.opcoesUrl,
+                        {
+                            method: 'GET',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json'
+                            }
+                        }
+                    );
+
+                    let resultado;
+
+                    try {
+                        resultado = await resposta.json();
+                    } catch {
+                        throw new Error(
+                            'Não foi possível ler as opções deste produto.'
+                        );
+                    }
+
+                    if (!resposta.ok || !resultado.sucesso) {
+                        throw new Error(
+                            resultado.mensagem ||
+                            'Não foi possível carregar as opções.'
+                        );
+                    }
+
+                    dadosProduto = resultado;
+
+                    // Produto sem opções: adiciona diretamente.
+                    if (!resultado.grupos || resultado.grupos.length === 0) {
+                        await enviarCarrinho(formulario, false);
+                        return;
+                    }
+
+                    // Verifica grupo obrigatório sem opções disponíveis.
+                    const grupoSemOpcoes = resultado.grupos.find(grupo =>
+                        grupo.obrigatorio &&
+                        (!Array.isArray(grupo.opcoes) || grupo.opcoes.length === 0)
+                    );
+
+                    if (grupoSemOpcoes) {
+                        throw new Error(
+                            'Este produto está temporariamente indisponível para personalização. Entre em contato com a loja.'
+                        );
+                    }
+
+                    nomeProduto.textContent = resultado.produto.nome;
+
+                    montarGrupos(resultado.grupos);
+
+                    abrirModal();
+
+                } catch (erro) {
+                    formularioAtual = null;
+                    dadosProduto = null;
+
+                    mostrarAvisoPagina(erro.message, 'erro');
+
+                } finally {
+                    carregandoOpcoes = false;
+                }
+            });
+
+            // =====================================================
+            // CONFIRMAR OPÇÕES
+            // =====================================================
+
+            botaoConfirmar.addEventListener('click', async function () {
+                if (!formularioAtual || !dadosProduto || enviando) {
+                    return;
+                }
+
+                limparErro();
+
+                if (!validarGrupos()) {
+                    return;
+                }
+
+                await enviarCarrinho(formularioAtual, true);
+            });
+
+        })();
+    </script>
+
+
 </body>
 
 </html>

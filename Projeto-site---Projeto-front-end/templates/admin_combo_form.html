@@ -1,185 +1,619 @@
 {% extends "base.html" %}
+
 {% block title %}{{ 'Editar' if combo and combo.id_combo else 'Novo' }} combo{% endblock %}
 
 {% block content %}
 
 <div class="cadastro-container">
-<div class="cadastro-card">
+    <div class="cadastro-card">
 
-    <div class="cadastro-cabecalho">
-        <h2>{{ 'Editar combo' if combo and combo.id_combo else 'Novo combo' }}</h2>
-        <p>Escolha a quantidade de cada produto que entra no combo (0 = não entra).</p>
-    </div>
-
-    <form method="POST" enctype="multipart/form-data" class="formulario-produto">
-        <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-        <div class="campo">
-            <label for="nome">Nome do combo</label>
-            <input type="text" id="nome" name="nome" value="{{ combo.nome if combo else '' }}" required>
+        <div class="cadastro-cabecalho">
+            <h2>{{ 'Editar combo' if combo and combo.id_combo else 'Novo combo' }}</h2>
+            <p>Pesquise os produtos e escolha a quantidade de cada um que entra no combo.</p>
         </div>
 
-        <div class="campo">
-            <label for="descricao">Descrição</label>
-            <textarea id="descricao" name="descricao" rows="3">{{ combo.descricao if combo and combo.descricao else '' }}</textarea>
-        </div>
+        <form method="POST" enctype="multipart/form-data" class="formulario-produto">
 
-        <div class="campo">
-            <label>Produtos do combo</label>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            {% set lista_produtos = [] %}
-            {% for p in produtos %}
-                {% set _ = lista_produtos.append({
-                    'id': p['id_produto'],
-                    'nome': p['nome_produto'],
-                    'preco': p['preco'],
-                    'estoque': p['estoque']
-                }) %}
-            {% endfor %}
+            <div class="campo">
+                <label for="nome">Nome do combo</label>
+                <input
+                    type="text"
+                    id="nome"
+                    name="nome"
+                    value="{{ combo.nome if combo else '' }}"
+                    required
+                >
+            </div>
 
-            {% set linhas_iniciais = [] %}
-            {% if combo and combo.quantidades %}
+            <div class="campo">
+                <label for="descricao">Descrição</label>
+                <textarea id="descricao" name="descricao" rows="3">{{ combo.descricao if combo and combo.descricao else '' }}</textarea>
+            </div>
+
+            <div class="campo">
+                <label>Produtos do combo</label>
+
+                {% set lista_produtos = [] %}
                 {% for p in produtos %}
-                    {% if combo.quantidades.get(p['id_produto'], 0) > 0 %}
-                        {% set _ = linhas_iniciais.append({
-                            'id': p['id_produto'],
-                            'qtd': combo.quantidades.get(p['id_produto'])
-                        }) %}
-                    {% endif %}
+                    {% set _ = lista_produtos.append({
+                        'id': p['id_produto'],
+                        'nome': p['nome_produto'],
+                        'preco': p['preco'],
+                        'estoque': p['estoque']
+                    }) %}
                 {% endfor %}
-            {% endif %}
 
-            {% if produtos %}
-                <div id="combo-linhas" class="combo-escolha"></div>
+                {% set linhas_iniciais = [] %}
+                {% if combo and combo.quantidades %}
+                    {% for p in produtos %}
+                        {% if combo.quantidades.get(p['id_produto'], 0) > 0 %}
+                            {% set _ = linhas_iniciais.append({
+                                'id': p['id_produto'],
+                                'qtd': combo.quantidades.get(p['id_produto'])
+                            }) %}
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
 
-                <button type="button" id="combo-adicionar" class="botao-voltar combo-adicionar">
-                    + Adicionar produto
+                {% if produtos %}
+
+                    <div id="combo-linhas" class="combo-escolha"></div>
+
+                    <button
+                        type="button"
+                        id="combo-adicionar"
+                        class="botao-voltar combo-adicionar"
+                    >
+                        + Adicionar produto
+                    </button>
+
+                    <p class="combo-soma">
+                        Soma dos produtos:
+                        <strong id="combo-soma">R$ 0,00</strong>
+                    </p>
+
+                {% else %}
+                    <p>Cadastre produtos antes de criar um combo.</p>
+                {% endif %}
+            </div>
+
+            <div class="campo">
+                <label for="preco">Preço do combo (R$)</label>
+                <input
+                    type="number"
+                    id="preco"
+                    name="preco"
+                    step="0.01"
+                    min="0.01"
+                    value="{{ combo.preco if combo and combo.preco else '' }}"
+                    required
+                >
+                <small>
+                    Precisa ser menor que a soma dos preços dos produtos escolhidos.
+                </small>
+            </div>
+
+            <div class="campo">
+                <label for="imagem">Foto do combo (opcional)</label>
+
+                {% if combo and combo.imagem %}
+                    <img
+                        src="{{ url_for('static', filename='imagens/' ~ combo.imagem) }}"
+                        alt="Foto atual"
+                        class="previa-imagem"
+                    >
+
+                    <label class="check">
+                        <input type="checkbox" name="remover_imagem">
+                        Remover foto atual
+                    </label>
+                {% endif %}
+
+                <input
+                    type="file"
+                    id="imagem"
+                    name="imagem"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
+            </div>
+
+            <div class="campo campo-galeria-combo">
+                <label for="imagens_adicionais">Fotos adicionais do combo</label>
+
+                {% if imagens %}
+                    <div class="galeria-imagens-combo">
+                        {% for imagem in imagens %}
+                            <div class="galeria-imagem-combo">
+
+                                <img
+                                    src="{{ url_for('static', filename='imagens/' ~ imagem['arquivo']) }}"
+                                    alt="Foto adicional do combo"
+                                >
+
+                                <button
+                                    type="submit"
+                                    form="excluir-imagem-combo-{{ imagem['id'] }}"
+                                    class="botao-remover-imagem-combo"
+                                    onclick="return confirm('Deseja remover esta foto?')"
+                                >
+                                    <span>×</span>
+                                    Remover
+                                </button>
+
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="galeria-vazia">
+                        Nenhuma foto adicional cadastrada.
+                    </p>
+                {% endif %}
+
+                <input
+                    type="file"
+                    id="imagens_adicionais"
+                    name="imagens_adicionais"
+                    accept=".jpg,.jpeg,.png,.webp"
+                    multiple
+                >
+
+                <small>
+                    Você pode selecionar várias fotos. As novas imagens serão adicionadas à galeria.
+                </small>
+            </div>
+
+            <div class="campo">
+                <label class="check">
+                    <input
+                        type="checkbox"
+                        name="ativo"
+                        {% if not combo or combo.ativo %}checked{% endif %}
+                    >
+                    Mostrar este combo no site
+                </label>
+            </div>
+
+            <div class="botoes-formulario">
+                <button type="submit" class="botao-cadastrar">
+                    Salvar combo
                 </button>
 
-                <p class="combo-soma">
-                    Soma dos produtos: <strong id="combo-soma">R$ 0,00</strong>
-                </p>
-            {% else %}
-                <p>Cadastre produtos antes de criar um combo.</p>
-            {% endif %}
-        </div>
+                <a href="{{ url_for('admin_listar_combos') }}" class="botao-voltar">
+                    Voltar
+                </a>
+            </div>
 
-        <div class="campo">
-            <label for="preco">Preço do combo (R$)</label>
-            <input type="number" id="preco" name="preco" step="0.01" min="0.01"
-                   value="{{ combo.preco if combo and combo.preco else '' }}" required>
-            <small>Precisa ser menor que a soma dos preços dos produtos escolhidos (veja a soma acima).</small>
-        </div>
+        </form>
 
-        <div class="campo">
-            <label for="imagem">Foto do combo (opcional)</label>
-            {% if combo and combo.imagem %}
-                <img src="{{ url_for('static', filename='imagens/' ~ combo.imagem) }}" alt="Foto atual" class="previa-imagem">
-                <label class="check"><input type="checkbox" name="remover_imagem"> Remover foto atual</label>
-            {% endif %}
-            <input type="file" id="imagem" name="imagem" accept=".jpg,.jpeg,.png,.webp">
-        </div>
+        {% if combo and combo.id_combo %}
+            {% for imagem in imagens %}
+                <form
+                    id="excluir-imagem-combo-{{ imagem['id'] }}"
+                    method="POST"
+                    action="{{ url_for('melhorias.imagem_combo_excluir', combo_id=combo.id_combo, imagem_id=imagem['id']) }}"
+                    hidden
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+                </form>
+            {% endfor %}
+        {% endif %}
 
-        <div class="campo">
-            <label class="check">
-                <input type="checkbox" name="ativo" {% if not combo or combo.ativo %}checked{% endif %}>
-                Mostrar este combo no site
-            </label>
-        </div>
-
-        <div class="botoes-formulario">
-            <button type="submit" class="botao-cadastrar">Salvar combo</button>
-            <a href="{{ url_for('admin_listar_combos') }}" class="botao-voltar">Voltar</a>
-        </div>
-    </form>
-
-</div>
+    </div>
 </div>
 
-<div id="dados-combo" hidden
-     data-produtos="{{ lista_produtos|tojson|forceescape }}"
-     data-iniciais="{{ linhas_iniciais|tojson|forceescape }}"></div>
+<div
+    id="dados-combo"
+    hidden
+    data-produtos="{{ lista_produtos|tojson|forceescape }}"
+    data-iniciais="{{ linhas_iniciais|tojson|forceescape }}"
+></div>
+
+<style>
+    .combo-linha {
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) auto 100px auto;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding: 12px;
+        border: 1px solid var(--cor-borda, #ddd);
+        border-radius: 10px;
+    }
+
+    .combo-busca-area {
+        position: relative;
+        min-width: 0;
+    }
+
+    .combo-busca {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .combo-resultados {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        right: 0;
+        z-index: 100;
+        max-height: 240px;
+        overflow-y: auto;
+        background: var(--cor-fundo, #fff);
+        border: 1px solid var(--cor-borda, #ddd);
+        border-radius: 8px;
+        box-shadow: 0 5px 18px rgba(0, 0, 0, .12);
+        display: none;
+    }
+
+    .combo-resultado {
+        display: block;
+        width: 100%;
+        padding: 11px 13px;
+        border: 0;
+        border-bottom: 1px solid var(--cor-borda, #eee);
+        background: transparent;
+        color: var(--cor-texto, #222);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .combo-resultado:last-child {
+        border-bottom: 0;
+    }
+
+    .combo-resultado:hover {
+        background: var(--cor-tema, #f2f2f2);
+    }
+
+    .combo-sem-resultado {
+        padding: 12px;
+        color: var(--cor-texto-suave, #777);
+        font-size: 13px;
+    }
+
+    .combo-produto-selecionado {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .combo-produto-nome {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .combo-trocar {
+        flex-shrink: 0;
+        padding: 5px 9px;
+        border: 1px solid var(--cor-borda, #ddd);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--cor-texto, #222);
+        cursor: pointer;
+    }
+
+    .combo-preco {
+        font-size: 13px;
+        color: var(--cor-texto-suave, #777);
+        white-space: nowrap;
+    }
+
+    .combo-quantidade {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .combo-remover {
+        padding: 8px 11px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--cor-erro, #b83232);
+        color: white;
+        cursor: pointer;
+    }
+
+    .campo-galeria-combo {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .galeria-imagens-combo {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(115px, 130px));
+        gap: 12px;
+        margin: 5px 0;
+    }
+
+    .galeria-imagem-combo {
+        min-width: 0;
+        padding: 7px;
+        border: 1px solid var(--cor-borda, #ddd);
+        border-radius: 9px;
+        background: var(--cor-fundo, #fff);
+    }
+
+    .galeria-imagem-combo img {
+        display: block;
+        width: 100%;
+        height: 105px;
+        object-fit: cover;
+        border-radius: 6px;
+    }
+
+    .botao-remover-imagem-combo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        width: 100%;
+        margin-top: 7px;
+        padding: 6px 5px;
+        border: 1px solid var(--cor-erro, #b83232);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--cor-erro, #b83232);
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    .botao-remover-imagem-combo:hover {
+        background: var(--cor-erro, #b83232);
+        color: #fff;
+    }
+
+    .botao-remover-imagem-combo span {
+        font-size: 17px;
+        line-height: 12px;
+    }
+
+    .galeria-vazia {
+        margin: 0;
+        color: var(--cor-texto-suave, #777);
+        font-size: 13px;
+    }
+
+    .campo-galeria-combo small {
+        color: var(--cor-texto-suave, #777);
+        font-size: 12px;
+    }
+
+    @media (max-width: 650px) {
+        .combo-linha {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .combo-busca-area {
+            grid-column: 1 / -1;
+        }
+
+        .combo-preco {
+            grid-column: 1 / -1;
+        }
+
+        .galeria-imagens-combo {
+            grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+        }
+    }
+</style>
 
 <script>
 (function () {
     var dados = document.getElementById("dados-combo");
-    var PRODUTOS = JSON.parse(dados.getAttribute("data-produtos") || "[]");
-    var INICIAIS = JSON.parse(dados.getAttribute("data-iniciais") || "[]");
+
+    if (!dados) return;
+
+    var PRODUTOS = JSON.parse(
+        dados.getAttribute("data-produtos") || "[]"
+    );
+
+    var INICIAIS = JSON.parse(
+        dados.getAttribute("data-iniciais") || "[]"
+    );
+
     var caixa = document.getElementById("combo-linhas");
     var botaoAdd = document.getElementById("combo-adicionar");
     var campoSoma = document.getElementById("combo-soma");
-    if (!caixa) return;
+
+    if (!caixa || !botaoAdd || !campoSoma) return;
 
     function dinheiro(v) {
-        return "R$ " + Number(v).toFixed(2).replace(".", ",");
+        return "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
     }
 
     function achar(id) {
-        for (var i = 0; i < PRODUTOS.length; i++) {
-            if (String(PRODUTOS[i].id) === String(id)) return PRODUTOS[i];
-        }
-        return null;
+        return PRODUTOS.find(function (p) {
+            return String(p.id) === String(id);
+        }) || null;
     }
 
-    function atualizar() {
-        var linhas = caixa.querySelectorAll(".combo-linha");
+    function produtosUsados(excluirLinha) {
         var usados = {};
-        var soma = 0;
 
-        linhas.forEach(function (linha) {
-            var sel = linha.querySelector("select");
-            var qtd = linha.querySelector("input");
-            var preco = linha.querySelector(".combo-preco");
-            var prod = achar(sel.value);
+        caixa.querySelectorAll(".combo-linha").forEach(function (linha) {
+            if (linha === excluirLinha) return;
 
-            if (prod) {
-                usados[prod.id] = true;
-                qtd.name = "qtd_" + prod.id;
-                qtd.max = prod.estoque;
-                var n = parseInt(qtd.value, 10) || 0;
-                soma += prod.preco * n;
-                preco.textContent = dinheiro(prod.preco) + " un. · " +
-                    dinheiro(prod.preco * n);
-            } else {
-                qtd.removeAttribute("name");
-                preco.textContent = "";
+            var id = linha.dataset.produtoId;
+
+            if (id) {
+                usados[String(id)] = true;
             }
         });
 
-        // Impede escolher o mesmo produto duas vezes.
-        linhas.forEach(function (linha) {
-            var sel = linha.querySelector("select");
-            Array.prototype.forEach.call(sel.options, function (op) {
-                op.disabled = op.value !== "" && op.value !== sel.value &&
-                              !!usados[op.value];
-            });
+        return usados;
+    }
+
+    function atualizar() {
+        var soma = 0;
+
+        caixa.querySelectorAll(".combo-linha").forEach(function (linha) {
+            var id = linha.dataset.produtoId;
+            var qtd = linha.querySelector(".combo-quantidade");
+            var preco = linha.querySelector(".combo-preco");
+            var prod = id ? achar(id) : null;
+
+            if (!prod) {
+                qtd.removeAttribute("name");
+                qtd.removeAttribute("max");
+                preco.textContent = "";
+                return;
+            }
+
+            qtd.name = "qtd_" + prod.id;
+            qtd.max = prod.estoque;
+
+            var quantidade = parseInt(qtd.value, 10) || 0;
+
+            soma += Number(prod.preco) * quantidade;
+
+            preco.textContent =
+                dinheiro(prod.preco) + " un. · " +
+                dinheiro(Number(prod.preco) * quantidade);
         });
 
         campoSoma.textContent = dinheiro(soma);
+
+        atualizarResultados();
+    }
+
+    function selecionarProduto(linha, produto) {
+        linha.dataset.produtoId = String(produto.id);
+
+        var buscaArea = linha.querySelector(".combo-busca-area");
+        buscaArea.innerHTML = "";
+
+        var selecionado = document.createElement("div");
+        selecionado.className = "combo-produto-selecionado";
+
+        var nome = document.createElement("span");
+        nome.className = "combo-produto-nome";
+        nome.textContent = produto.nome;
+
+        var trocar = document.createElement("button");
+        trocar.type = "button";
+        trocar.className = "combo-trocar";
+        trocar.textContent = "Trocar";
+
+        trocar.addEventListener("click", function () {
+            linha.dataset.produtoId = "";
+            criarBusca(linha);
+            atualizar();
+            linha.querySelector(".combo-busca").focus();
+        });
+
+        selecionado.appendChild(nome);
+        selecionado.appendChild(trocar);
+        buscaArea.appendChild(selecionado);
+
+        atualizar();
+    }
+
+    function atualizarResultados() {
+        var usados = produtosUsados(null);
+
+        caixa.querySelectorAll(".combo-linha").forEach(function (linha) {
+            var resultados = linha.querySelector(".combo-resultados");
+
+            if (!resultados) return;
+
+            var busca = linha.querySelector(".combo-busca");
+
+            if (!busca) return;
+
+            var termo = busca.value.trim().toLocaleLowerCase("pt-BR");
+
+            resultados.innerHTML = "";
+
+            if (!termo) {
+                resultados.style.display = "none";
+                return;
+            }
+
+            var encontrados = PRODUTOS.filter(function (p) {
+                var nome = String(p.nome).toLocaleLowerCase("pt-BR");
+
+                return nome.includes(termo) &&
+                    !usados[String(p.id)];
+            });
+
+            if (!encontrados.length) {
+                var vazio = document.createElement("div");
+                vazio.className = "combo-sem-resultado";
+                vazio.textContent = "Nenhum produto encontrado.";
+                resultados.appendChild(vazio);
+                resultados.style.display = "block";
+                return;
+            }
+
+            encontrados.forEach(function (p) {
+                var item = document.createElement("button");
+
+                item.type = "button";
+                item.className = "combo-resultado";
+
+                item.textContent =
+                    p.nome + " — " + dinheiro(p.preco) +
+                    " (estoque " + p.estoque + ")";
+
+                item.addEventListener("click", function () {
+                    selecionarProduto(linha, p);
+                });
+
+                resultados.appendChild(item);
+            });
+
+            resultados.style.display = "block";
+        });
+    }
+
+    function criarBusca(linha) {
+        var area = linha.querySelector(".combo-busca-area");
+        area.innerHTML = "";
+
+        var busca = document.createElement("input");
+        busca.type = "search";
+        busca.className = "combo-busca";
+        busca.placeholder = "Digite o nome do produto...";
+        busca.setAttribute("aria-label", "Pesquisar produto");
+        busca.autocomplete = "off";
+
+        var resultados = document.createElement("div");
+        resultados.className = "combo-resultados";
+
+        busca.addEventListener("input", function () {
+            atualizarResultados();
+        });
+
+        busca.addEventListener("focus", function () {
+            if (busca.value.trim()) {
+                atualizarResultados();
+            }
+        });
+
+        busca.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                resultados.style.display = "none";
+            }
+        });
+
+        area.appendChild(busca);
+        area.appendChild(resultados);
     }
 
     function novaLinha(idProduto, quantidade) {
         var linha = document.createElement("div");
         linha.className = "combo-linha";
+        linha.dataset.produtoId = "";
 
-        var sel = document.createElement("select");
-        sel.setAttribute("aria-label", "Produto");
-        var vazio = document.createElement("option");
-        vazio.value = "";
-        vazio.textContent = "Selecione um produto";
-        sel.appendChild(vazio);
-
-        PRODUTOS.forEach(function (p) {
-            var op = document.createElement("option");
-            op.value = p.id;
-            op.textContent = p.nome + " — " + dinheiro(p.preco) +
-                " (estoque " + p.estoque + ")";
-            sel.appendChild(op);
-        });
-        sel.value = idProduto ? String(idProduto) : "";
+        var buscaArea = document.createElement("div");
+        buscaArea.className = "combo-busca-area";
 
         var preco = document.createElement("span");
         preco.className = "combo-preco";
@@ -188,38 +622,74 @@
         qtd.type = "number";
         qtd.min = "1";
         qtd.value = quantidade || 1;
+        qtd.className = "combo-quantidade";
         qtd.setAttribute("aria-label", "Quantidade");
+
+        qtd.addEventListener("input", atualizar);
 
         var remover = document.createElement("button");
         remover.type = "button";
         remover.className = "combo-remover";
         remover.textContent = "Remover";
+
         remover.addEventListener("click", function () {
             linha.remove();
             atualizar();
         });
 
-        sel.addEventListener("change", atualizar);
-        qtd.addEventListener("input", atualizar);
-
-        linha.appendChild(sel);
+        linha.appendChild(buscaArea);
         linha.appendChild(preco);
         linha.appendChild(qtd);
         linha.appendChild(remover);
+
         caixa.appendChild(linha);
+
+        criarBusca(linha);
+
+        if (idProduto) {
+            var produto = achar(idProduto);
+
+            if (produto) {
+                selecionarProduto(linha, produto);
+            }
+        }
+
+        atualizar();
     }
 
     botaoAdd.addEventListener("click", function () {
         novaLinha(null, 1);
-        atualizar();
+
+        var linhas = caixa.querySelectorAll(".combo-linha");
+        var ultima = linhas[linhas.length - 1];
+
+        if (ultima) {
+            ultima.querySelector(".combo-busca").focus();
+        }
     });
 
     if (INICIAIS.length) {
-        INICIAIS.forEach(function (i) { novaLinha(i.id, i.qtd); });
+        INICIAIS.forEach(function (item) {
+            novaLinha(item.id, item.qtd);
+        });
     } else {
         novaLinha(null, 1);
     }
+
+    document.addEventListener("click", function (e) {
+        caixa.querySelectorAll(".combo-linha").forEach(function (linha) {
+            if (!linha.contains(e.target)) {
+                var resultados = linha.querySelector(".combo-resultados");
+
+                if (resultados) {
+                    resultados.style.display = "none";
+                }
+            }
+        });
+    });
+
     atualizar();
 })();
 </script>
+
 {% endblock %}

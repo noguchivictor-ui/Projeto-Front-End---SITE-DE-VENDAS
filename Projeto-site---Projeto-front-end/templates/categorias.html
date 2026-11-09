@@ -3,9 +3,10 @@
 {% block title %}Categorias{% endblock %}
 
 {% block content %}
+
 <div class="titulo-pagina">
     <h1>Categorias</h1>
-    <p>Cadastre as categorias que poderão ser usadas nos produtos.</p>
+    <p>Cadastre e gerencie as categorias utilizadas nos produtos.</p>
 </div>
 
 <form method="POST" class="formulario-produto">
@@ -13,13 +14,8 @@
 
     <div class="campo-formulario">
         <label for="nome_categoria">Nome da categoria</label>
-        <input
-            type="text"
-            id="nome_categoria"
-            name="nome_categoria"
-            maxlength="80"
-            required
-        >
+        <input type="text" id="nome_categoria" name="nome_categoria" maxlength="80"
+            placeholder="Digite o nome da categoria" required>
     </div>
 
     <div class="produto-acoes">
@@ -33,15 +29,220 @@
     </div>
 </form>
 
+<br>
+
 <h2>Categorias cadastradas</h2>
 
 {% if categorias %}
-    <ul>
-        {% for categoria in categorias %}
-            <li>{{ categoria['nome_categoria'] }}</li>
+
+<div class="lista-categorias">
+
+    {% for categoria in categorias %}
+
+    <div class="categoria-item">
+
+        <span class="categoria-nome">
+            {{ categoria['nome_categoria'] }}
+        </span>
+
+        <form method="POST" action="{{ url_for(
+                        'excluir_categoria_admin',
+                        id_categoria=categoria['id_categoria']
+                    ) }}" onsubmit="return confirm(
+                        'Tem certeza que deseja excluir esta categoria? Os produtos associados continuarão cadastrados, mas ficarão sem categoria.'
+                    );">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <button type="submit" class="btn btn-danger">
+                Excluir
+            </button>
+
+        </form>
+
+    </div>
+
+    <!-- ================================================== -->
+    <!-- PAGINAÇÃO -->
+    <!-- ================================================== -->
+
+    {% if paginas > 1 %}
+
+    <nav class="paginacao-admin" aria-label="Paginação">
+
+        {% if pagina > 1 %}
+
+        <a href="{{ url_for(
+            'admin_categorias',
+            pagina=pagina - 1
+        ) }}">
+            Anterior
+        </a>
+
+        {% else %}
+
+        <a class="desativado">Anterior</a>
+
+        {% endif %}
+
+
+        {% for p in faixa_paginas %}
+
+        <a href="{{ url_for(
+                'admin_categorias',
+                pagina=p
+            ) }}" class="{% if p == pagina %}atual{% endif %}" {% if p==pagina %}aria-current="page" {% endif %}>
+            {{ p }}
+        </a>
+
         {% endfor %}
-    </ul>
-{% else %}
-    <p>Nenhuma categoria cadastrada.</p>
+
+
+        {% if pagina < paginas %} <a href="{{ url_for(
+            'admin_categorias',
+            pagina=pagina + 1
+        ) }}">
+            Próxima
+            </a>
+
+            {% else %}
+
+            <a class="desativado">Próxima</a>
+
+            {% endif %}
+
+
+            <!-- IR PARA PÁGINA -->
+
+            <form method="GET" class="pular-pagina">
+
+                <label for="ir-pagina-categorias">
+                    Página
+                </label>
+
+                <input type="number" id="ir-pagina-categorias" name="pagina" min="1" max="{{ paginas }}"
+                    value="{{ pagina }}" required>
+
+                <button type="submit" class="btn-ir-pagina" aria-label="Ir para página">
+                    <span aria-hidden="true">→</span>
+                </button>
+
+            </form>
+
+    </nav>
+
+    {% endif %}
+
+    {% endfor %}
+
+</div>
+
+<!-- ================================================== -->
+<!-- PAGINAÇÃO -->
+<!-- ================================================== -->
+
+{% if paginas > 1 %}
+
+<nav class="paginacao-admin" aria-label="Paginação de categorias">
+
+    {% if pagina > 1 %}
+
+    <a href="{{ url_for('admin_categorias', pagina=pagina - 1) }}" class="pular-pagina">
+        Anterior
+    </a>
+
+    {% else %}
+
+    <span class="pular-pagina desativado">
+        Anterior
+    </span>
+
+    {% endif %}
+
+
+    {% for p in faixa_paginas %}
+
+    {% if p == pagina %}
+
+    <span class="atual" aria-current="page">
+        {{ p }}
+    </span>
+
+    {% else %}
+
+    <a href="{{ url_for('admin_categorias', pagina=p) }}">
+        {{ p }}
+    </a>
+
+    {% endif %}
+
+    {% endfor %}
+
+
+    {% if pagina < paginas %} <a href="{{ url_for('admin_categorias', pagina=pagina + 1) }}" class="pular-pagina">
+        Próxima
+        </a>
+
+        {% else %}
+
+        <span class="pular-pagina desativado">
+            Próxima
+        </span>
+
+        {% endif %}
+
+</nav>
+
 {% endif %}
+
+{% else %}
+
+<p>Nenhuma categoria cadastrada.</p>
+
+{% endif %}
+
+<style>
+    .lista-categorias {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .categoria-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 12px 16px;
+        border: 1px solid var(--cor-borda, #ddd);
+        border-radius: 10px;
+        background: var(--cor-fundo, #fff);
+    }
+
+    .categoria-nome {
+        font-weight: 600;
+        color: var(--cor-texto, #333);
+    }
+
+    .categoria-item form {
+        margin: 0;
+    }
+
+    .categoria-item .btn-danger {
+        border: none;
+        border-radius: 7px;
+        padding: 8px 14px;
+        cursor: pointer;
+    }
+
+    @media (max-width: 480px) {
+
+        .categoria-item {
+            padding: 10px;
+        }
+
+    }
+</style>
+
 {% endblock %}

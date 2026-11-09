@@ -1,40 +1,149 @@
 {% extends "base.html" %}
 {% block title %}Pagamento Pix{% endblock %}
 {% block content %}
+
 <div class="titulo-pagina">
     <h1>Pagamento Pix</h1>
-    <p>Cadastre a chave que vai receber os pagamentos.</p>
+    <p>Configure os dados para receber os pagamentos.</p>
 </div>
 
 <div class="cadastro-container">
-  <div class="cadastro-card">
-    <form method="POST" class="formulario-produto">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="cadastro-card">
+        <form method="POST" class="formulario-produto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-        <div class="campo">
-            <label for="pix_chave">Chave Pix</label>
-            <input type="text" id="pix_chave" name="pix_chave" maxlength="77" required value="{{ config.pix_chave }}">
-            <small>CPF/CNPJ (só números), e-mail, telefone (+5511999999999) ou chave aleatória.</small>
-        </div>
-        <div class="campo">
-            <label for="pix_nome">Nome do recebedor</label>
-            <input type="text" id="pix_nome" name="pix_nome" maxlength="25" required value="{{ config.pix_nome }}">
-        </div>
-        <div class="campo">
-            <label for="pix_cidade">Cidade do recebedor</label>
-            <input type="text" id="pix_cidade" name="pix_cidade" maxlength="15" required value="{{ config.pix_cidade }}">
-        </div>
-        <div class="campo">
-            <label for="pix_whatsapp">WhatsApp da loja</label>
-            <input type="tel" id="pix_whatsapp" name="pix_whatsapp"
-                    inputmode="numeric" maxlength="16" required
-                    value="{{ config.pix_whatsapp }}">
-            <small>Com DDD, ex.: 11987654321. O cliente avisa você por aqui depois de pagar.</small>
-        </div>
-        <div class="botoes-formulario">
-            <button type="submit" class="botao-cadastrar">Salvar</button>
-        </div>
-    </form>
-  </div>
+            <div class="campo">
+                <label for="pix_provedor">Como você quer receber?</label>
+                <select id="pix_provedor" name="pix_provedor">
+                    {% for k, v in provedores.items() %}
+                    <option value="{{ k }}" {% if config.pix_provedor == k %}selected{% endif %}>{{ v }}</option>
+                    {% endfor %}
+                </select>
+                <small>
+                    Se o Mercado Pago/Asaas falhar, a loja usa automaticamente a chave Pix abaixo
+                    (se estiver preenchida), então o checkout nunca fica parado.
+                </small>
+            </div>
+
+            <div class="bloco-provedor" data-prov="mercadopago">
+                <h3>Mercado Pago</h3>
+                <div class="campo">
+                    <label for="pix_mp_token">Access Token de produção</label>
+                    <input type="password" id="pix_mp_token" name="pix_mp_token" autocomplete="off"
+                        placeholder="{% if tem_mp %}•••••• já configurado (deixe vazio para manter){% else %}APP_USR-...{% endif %}">
+                    <small>Mercado Pago → Seu negócio → Configurações → Credenciais.</small>
+                </div>
+            </div>
+
+            <div class="bloco-provedor" data-prov="asaas">
+                <h3>Asaas</h3>
+                <div class="campo">
+                    <label for="pix_asaas_key">Chave de API</label>
+                    <input type="password" id="pix_asaas_key" name="pix_asaas_key" autocomplete="off"
+                        placeholder="{% if tem_asaas %}•••••• já configurada (deixe vazio para manter){% else %}$aact_...{% endif %}">
+                    <small>Asaas → Integrações → Chaves de API. A conta precisa ter uma chave Pix cadastrada.</small>
+                </div>
+                <div class="campo">
+                    <label>
+                        <input type="checkbox" name="pix_asaas_sandbox" value="1"
+                            {% if config.pix_asaas_sandbox == '1' %}checked{% endif %}>
+                        Usar ambiente de testes (sandbox)
+                    </label>
+                </div>
+            </div>
+
+            {% if url_webhook %}
+            <div class="bloco-provedor" data-prov="mercadopago asaas">
+                <div class="campo">
+                    <label for="url_webhook">URL do webhook (confirmação automática)</label>
+                    <input type="text" id="url_webhook" readonly value="{{ url_webhook }}" onclick="this.select()">
+                    <small>
+                        Cadastre esta URL no painel do provedor (Notificações/Webhooks, evento de pagamento).
+                        Mesmo sem webhook, a página de pagamento do cliente consulta o provedor a cada 5 segundos.
+                        Requer o site em HTTPS.
+                    </small>
+                </div>
+            </div>
+            {% endif %}
+
+            <hr>
+            <h3>Chave Pix (Pix estático / reserva)</h3>
+
+            <div class="campo">
+                <label for="pix_tipo_chave">Tipo da chave</label>
+                <select id="pix_tipo_chave" name="pix_tipo_chave">
+                    {% for k, v in tipos_chave.items() %}
+                    <option value="{{ k }}" {% if config.pix_tipo_chave == k %}selected{% endif %}>{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="pix_chave">Chave Pix</label>
+                <input type="text" id="pix_chave" name="pix_chave" maxlength="77" value="{{ config.pix_chave }}">
+                <small>CPF/CNPJ, e-mail, telefone (com DDD) ou chave aleatória. Precisa ser uma chave realmente cadastrada no banco.</small>
+            </div>
+
+            <div class="campo">
+                <label for="pix_nome">Nome do recebedor</label>
+                <input type="text" id="pix_nome" name="pix_nome" maxlength="25" value="{{ config.pix_nome }}">
+                <small>Igual ao nome da conta bancária (até 25 letras).</small>
+            </div>
+
+            <div class="campo">
+                <label for="pix_cidade">Cidade do recebedor</label>
+                <input type="text" id="pix_cidade" name="pix_cidade" maxlength="15" value="{{ config.pix_cidade }}">
+            </div>
+
+            <hr>
+
+            <h3>WhatsApp da loja</h3>
+
+            <div class="campo">
+                <label>
+                    <input
+                        type="checkbox"
+                        name="pix_whatsapp_ativo"
+                        value="1"
+                        {% if config.get('pix_whatsapp_ativo', '1') == '1' %}checked{% endif %}
+                    >
+                    Disponibilizar WhatsApp para os clientes
+                </label>
+            </div>
+
+            <div class="campo">
+                <label for="pix_whatsapp">Número do WhatsApp</label>
+                <input
+                    type="tel"
+                    id="pix_whatsapp"
+                    name="pix_whatsapp"
+                    inputmode="numeric"
+                    maxlength="16"
+                    value="{{ config.pix_whatsapp }}"
+                >
+                <small>Com DDD, ex.: 11987654321.</small>
+            </div>
+
+            <div class="botoes-formulario">
+                <button type="submit" class="botao-cadastrar">
+                    Salvar
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
+
+<script>
+(function () {
+    var sel = document.getElementById("pix_provedor");
+    function atualizar() {
+        document.querySelectorAll(".bloco-provedor").forEach(function (b) {
+            b.hidden = b.getAttribute("data-prov").split(" ").indexOf(sel.value) === -1;
+        });
+    }
+    sel.addEventListener("change", atualizar);
+    atualizar();
+})();
+</script>
+
 {% endblock %}

@@ -1,0 +1,1181 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Promoção geral{% endblock %}
+
+{% block content %}
+
+<div class="titulo-pagina">
+    <h1>Promoção geral</h1>
+    <p>
+        Configure um desconto automático para os produtos da loja
+        durante um período determinado.
+    </p>
+</div>
+
+<form method="post" class="painel-form" id="form-promocao-geral">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>
+        Desconto (%)
+        <input
+            type="number"
+            name="percentual"
+            min="0.01"
+            max="99.99"
+            step="0.01"
+            required
+            value="{{ promo['percentual'] if promo else '' }}"
+        >
+    </label>
+
+    <label>
+        Início da promoção
+        <input
+            type="datetime-local"
+            name="inicio"
+            value="{{ promo['inicio'][:16] if promo and promo['inicio'] else '' }}"
+        >
+    </label>
+
+    <label>
+        Término da promoção
+        <input
+            type="datetime-local"
+            name="fim"
+            value="{{ promo['fim'][:16] if promo and promo['fim'] else '' }}"
+        >
+    </label>
+
+    <p class="texto-ajuda">
+        Se deixar o início ou o término vazio, não haverá limite
+        naquele lado do período.
+    </p>
+
+    <hr>
+
+    <!-- =================================================
+         CATEGORIAS EXCLUÍDAS
+    ================================================== -->
+
+    <section class="exclusao-promocao">
+
+        <div class="exclusao-cabecalho">
+            <div>
+                <h2>Categorias excluídas</h2>
+                <p>
+                    Os produtos dessas categorias não receberão
+                    o desconto da promoção geral.
+                </p>
+            </div>
+
+            <span class="contador-excluidos" id="contador-categorias">
+                0 selecionadas
+            </span>
+        </div>
+
+        <!-- BUSCAR CATEGORIAS -->
+
+        <div class="campo-busca-exclusao">
+            <input
+                type="search"
+                id="buscar-categoria-exclusao"
+                placeholder="Buscar categoria..."
+                autocomplete="off"
+            >
+        </div>
+
+        <!-- RESULTADOS DA BUSCA -->
+
+        <div
+            class="resultados-categorias"
+            id="resultados-categorias"
+            hidden
+        ></div>
+
+        <span
+            class="resultado-busca-exclusao"
+            id="resultado-busca-categoria"
+        ></span>
+
+        <!-- CATEGORIAS SELECIONADAS -->
+
+        <div
+            class="categorias-excluidas-lista"
+            id="categorias-excluidas-lista"
+        >
+
+            {% for categoria in categorias %}
+
+                {% if categoria['id_categoria'] in categorias_excluidas %}
+
+                    <div class="categoria-excluida-linha"
+                         data-id="{{ categoria['id_categoria'] }}">
+
+                        <input
+                            type="hidden"
+                            name="categorias_excluidas"
+                            value="{{ categoria['id_categoria'] }}"
+                        >
+
+                        <span class="categoria-excluida-nome">
+                            {{ categoria['nome_categoria'] }}
+                        </span>
+
+                        <button
+                            type="button"
+                            class="remover-categoria-excluida"
+                        >
+                            Remover
+                        </button>
+
+                    </div>
+
+                {% endif %}
+
+            {% endfor %}
+
+        </div>
+
+        {% if not categorias %}
+            <p>Nenhuma categoria cadastrada.</p>
+        {% endif %}
+
+        <p class="texto-ajuda">
+            Todos os produtos das categorias selecionadas ficarão
+            fora da promoção geral. As promoções individuais continuam funcionando.
+        </p>
+
+    </section>
+
+    <hr>
+
+    <!-- =================================================
+         PRODUTOS EXCLUÍDOS
+    ================================================== -->
+
+    <section class="exclusao-promocao">
+
+        <div class="exclusao-cabecalho">
+            <div>
+                <h2>Produtos excluídos</h2>
+                <p>
+                    Os produtos selecionados não receberão o desconto geral.
+                    As promoções individuais desses produtos continuarão funcionando.
+                </p>
+            </div>
+
+            <span class="contador-excluidos" id="contador-excluidos">
+                0 selecionados
+            </span>
+        </div>
+
+        <div class="selecionados-area" id="selecionados-area" hidden>
+            <div class="selecionados-titulo">
+                <strong>Produtos selecionados</strong>
+
+                <button
+                    type="button"
+                    class="btn-limpar-selecionados"
+                    id="limpar-selecionados"
+                >
+                    Limpar todos
+                </button>
+            </div>
+
+            <div class="selecionados-lista" id="selecionados-lista"></div>
+        </div>
+
+        <div class="filtros-exclusao">
+            <div class="campo-busca-exclusao">
+                <input
+                    type="search"
+                    id="buscar-produto-exclusao"
+                    placeholder="Buscar produto pelo nome..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <span
+                class="resultado-busca-exclusao"
+                id="resultado-busca-exclusao"
+            ></span>
+        </div>
+
+        <div class="acoes-exclusao">
+            <label class="checkbox-selecionar-todos">
+                <input
+                    type="checkbox"
+                    id="selecionar-todos-exclusao"
+                >
+                <span>Selecionar todos os resultados</span>
+            </label>
+
+            <span id="pagina-exclusao-info"></span>
+        </div>
+
+        <div class="lista-produtos-excluidos" id="lista-produtos-excluidos">
+
+            {% for produto in produtos %}
+
+                <label
+                    class="produto-exclusao"
+                    data-id="{{ produto['id_produto'] }}"
+                    data-nome="{{ produto['nome_produto']|lower|e }}"
+                >
+
+                    <input
+                        type="checkbox"
+                        name="produtos_excluidos"
+                        value="{{ produto['id_produto'] }}"
+                        {% if produto['id_produto'] in produtos_excluidos %}
+                            checked
+                        {% endif %}
+                    >
+
+                    <span class="produto-exclusao-nome">
+                        {{ produto['nome_produto'] }}
+                    </span>
+
+                    <small>
+                        R$ {{ "%.2f"|format(produto['preco'] or 0)|replace('.', ',') }}
+                    </small>
+
+                </label>
+
+            {% else %}
+
+                <p>Nenhum produto cadastrado.</p>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="paginacao-exclusao" id="paginacao-exclusao">
+
+            <button
+                type="button"
+                id="pagina-anterior-exclusao"
+                disabled
+            >
+                ← Anterior
+            </button>
+
+            <span id="pagina-atual-exclusao">1 / 1</span>
+
+            <button
+                type="button"
+                id="pagina-proxima-exclusao"
+                disabled
+            >
+                Próxima →
+            </button>
+
+        </div>
+
+    </section>
+
+    <hr>
+
+    <label class="campo-checkbox">
+        <input
+            type="checkbox"
+            name="ativo"
+            {% if promo and promo['ativo'] %}
+                checked
+            {% endif %}
+        >
+
+        Promoção ativa
+    </label>
+
+    <button type="submit" class="btn btn-primary">
+        Salvar promoção
+    </button>
+
+</form>
+
+
+<style>
+
+/* =====================================================
+   ESTRUTURA GERAL
+===================================================== */
+
+.exclusao-promocao {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.exclusao-cabecalho {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.exclusao-cabecalho h2 {
+    margin-bottom: 6px;
+}
+
+.exclusao-cabecalho p {
+    margin: 0;
+    color: var(--cor-texto-suave, #888);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.contador-excluidos {
+    flex-shrink: 0;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: var(--cor-fundo, #f1f1f1);
+    color: var(--cor-texto, #333);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* =====================================================
+   BUSCA
+===================================================== */
+
+.campo-busca-exclusao {
+    position: relative;
+    flex: 1;
+    min-width: 220px;
+}
+
+.campo-busca-exclusao input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 8px;
+    background: var(--cor-fundo, #fff);
+    color: var(--cor-texto, #333);
+    font-size: 13px;
+}
+
+.resultado-busca-exclusao {
+    color: var(--cor-texto-suave, #888);
+    font-size: 12px;
+}
+
+/* =====================================================
+   CATEGORIAS EXCLUÍDAS
+===================================================== */
+
+.categorias-excluidas-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.resultados-categorias {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.resultado-categoria {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 8px;
+    background: var(--cor-fundo, #fff);
+    color: var(--cor-texto, #333);
+    cursor: pointer;
+    text-align: left;
+    font-size: 13px;
+}
+
+.resultado-categoria:hover {
+    background: var(--cor-fundo, #f5f5f5);
+    border-color: var(--cor-botao, #777);
+}
+
+.resultado-categoria small {
+    color: var(--cor-texto-suave, #888);
+    font-size: 11px;
+}
+
+.categoria-excluida-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 8px;
+    background: var(--cor-fundo, #fff);
+}
+
+.categoria-excluida-nome {
+    flex: 1;
+    min-width: 0;
+    color: var(--cor-texto, #333);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.remover-categoria-excluida {
+    flex-shrink: 0;
+    padding: 7px 11px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 7px;
+    background: var(--cor-fundo, #fff);
+    color: var(--cor-erro, #d44);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.remover-categoria-excluida:hover {
+    background: var(--cor-fundo, #f5f5f5);
+}
+
+/* =====================================================
+   AÇÕES
+===================================================== */
+
+.acoes-exclusao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.checkbox-selecionar-todos {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start;
+    gap: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+    margin: 0;
+}
+
+.checkbox-selecionar-todos input {
+    display: inline-block !important;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin: 0 !important;
+}
+
+.checkbox-selecionar-todos span {
+    display: inline !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+
+.btn-limpar-selecionados {
+    border: none;
+    background: none;
+    color: var(--cor-erro, #d44);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* =====================================================
+   PRODUTOS SELECIONADOS
+===================================================== */
+
+.selecionados-area {
+    padding: 13px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 10px;
+    background: var(--cor-fundo, #fafafa);
+}
+
+.selecionados-titulo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+
+.selecionados-lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.produto-selecionado-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 9px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 7px;
+    background: var(--cor-fundo, #fff);
+    font-size: 12px;
+}
+
+.produto-selecionado-tag button {
+    border: none;
+    background: none;
+    color: var(--cor-erro, #d44);
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    padding: 0;
+}
+
+/* =====================================================
+   LISTA DE PRODUTOS
+===================================================== */
+
+.lista-produtos-excluidos {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.produto-exclusao {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+.produto-exclusao:hover {
+    background: var(--cor-fundo, #f5f5f5);
+}
+
+.produto-exclusao:has(input:checked) {
+    border-color: var(--cor-botao, #777);
+    background: var(--cor-fundo, #f5f5f5);
+}
+
+.produto-exclusao input {
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.produto-exclusao-nome {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--cor-texto, #333);
+}
+
+.produto-exclusao small {
+    flex-shrink: 0;
+    color: var(--cor-texto-suave, #888);
+    font-size: 12px;
+}
+
+/* =====================================================
+   PAGINAÇÃO
+===================================================== */
+
+.paginacao-exclusao {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    padding-top: 5px;
+    font-size: 12px;
+}
+
+.paginacao-exclusao button {
+    padding: 7px 12px;
+    border: 1px solid var(--cor-borda, #ddd);
+    border-radius: 7px;
+    background: var(--cor-fundo, #fff);
+    color: var(--cor-texto, #333);
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.paginacao-exclusao button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+#pagina-atual-exclusao {
+    color: var(--cor-texto-suave, #888);
+}
+
+/* =====================================================
+   MOBILE
+===================================================== */
+
+@media (max-width: 600px) {
+
+    .exclusao-cabecalho {
+        flex-direction: column;
+    }
+
+    .campo-busca-exclusao {
+        width: 100%;
+    }
+
+    .resultado-busca-exclusao {
+        width: 100%;
+    }
+
+    .produto-exclusao {
+        padding: 10px;
+    }
+
+    .categoria-excluida-linha {
+        align-items: center;
+    }
+
+}
+
+</style>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    /* =================================================
+       CATEGORIAS EXCLUÍDAS
+    ================================================= */
+
+    const listaCategorias = document.getElementById(
+        "categorias-excluidas-lista"
+    );
+
+    const buscaCategoria = document.getElementById(
+        "buscar-categoria-exclusao"
+    );
+
+    const resultadosCategorias = document.getElementById(
+        "resultados-categorias"
+    );
+
+    const contadorCategorias = document.getElementById(
+        "contador-categorias"
+    );
+
+    const resultadoBuscaCategoria = document.getElementById(
+        "resultado-busca-categoria"
+    );
+
+    const dadosCategorias = [
+
+        {% for categoria in categorias %}
+
+            {
+                id: "{{ categoria['id_categoria'] }}",
+                nome: {{ categoria['nome_categoria']|tojson }}
+            }{% if not loop.last %},{% endif %}
+
+        {% endfor %}
+
+    ];
+
+
+    function obterCategoriasSelecionadas() {
+
+        return Array.from(
+            listaCategorias.querySelectorAll(
+                'input[name="categorias_excluidas"]'
+            )
+        ).map(function (input) {
+            return input.value;
+        });
+
+    }
+
+
+    function atualizarContadorCategorias() {
+
+        const total = obterCategoriasSelecionadas().length;
+
+        contadorCategorias.textContent =
+            total +
+            (total === 1 ? " selecionada" : " selecionadas");
+
+    }
+
+
+    function atualizarResultadosCategorias() {
+
+        const termo = buscaCategoria.value
+            .trim()
+            .toLocaleLowerCase("pt-BR");
+
+        const selecionadas = obterCategoriasSelecionadas();
+
+        resultadosCategorias.innerHTML = "";
+
+        if (!termo) {
+            resultadosCategorias.hidden = true;
+            resultadoBuscaCategoria.textContent = "";
+            return;
+        }
+
+        const encontrados = dadosCategorias.filter(
+            function (categoria) {
+
+                return (
+                    categoria.nome.toLocaleLowerCase("pt-BR").includes(termo) &&
+                    !selecionadas.includes(categoria.id)
+                );
+
+            }
+        );
+
+        resultadosCategorias.hidden = false;
+
+        if (encontrados.length === 0) {
+
+            resultadoBuscaCategoria.textContent =
+                "Nenhuma categoria encontrada.";
+
+            return;
+
+        }
+
+        resultadoBuscaCategoria.textContent =
+            encontrados.length +
+            (encontrados.length === 1
+                ? " categoria encontrada"
+                : " categorias encontradas");
+
+        encontrados.forEach(function (categoria) {
+
+            const botao = document.createElement("button");
+
+            botao.type = "button";
+
+            botao.className = "resultado-categoria";
+
+            const nome = document.createElement("span");
+
+            nome.textContent = categoria.nome;
+
+            const adicionar = document.createElement("small");
+
+            adicionar.textContent = "+ Adicionar";
+
+            botao.appendChild(nome);
+            botao.appendChild(adicionar);
+
+            botao.addEventListener("click", function () {
+
+                adicionarCategoria(categoria);
+
+            });
+
+            resultadosCategorias.appendChild(botao);
+
+        });
+
+    }
+
+
+    function adicionarCategoria(categoria) {
+
+        const selecionadas = obterCategoriasSelecionadas();
+
+        if (selecionadas.includes(categoria.id)) {
+            return;
+        }
+
+        const linha = document.createElement("div");
+
+        linha.className = "categoria-excluida-linha";
+
+        linha.dataset.id = categoria.id;
+
+        const input = document.createElement("input");
+
+        input.type = "hidden";
+
+        input.name = "categorias_excluidas";
+
+        input.value = categoria.id;
+
+        const nome = document.createElement("span");
+
+        nome.className = "categoria-excluida-nome";
+
+        nome.textContent = categoria.nome;
+
+        const remover = document.createElement("button");
+
+        remover.type = "button";
+
+        remover.className = "remover-categoria-excluida";
+
+        remover.textContent = "Remover";
+
+        linha.appendChild(input);
+        linha.appendChild(nome);
+        linha.appendChild(remover);
+
+        listaCategorias.appendChild(linha);
+
+        atualizarContadorCategorias();
+
+        atualizarResultadosCategorias();
+
+    }
+
+
+    listaCategorias.addEventListener("click", function (event) {
+
+        const botao = event.target.closest(
+            ".remover-categoria-excluida"
+        );
+
+        if (!botao) return;
+
+        const linha = botao.closest(
+            ".categoria-excluida-linha"
+        );
+
+        if (!linha) return;
+
+        linha.remove();
+
+        atualizarContadorCategorias();
+
+        atualizarResultadosCategorias();
+
+    });
+
+
+    buscaCategoria.addEventListener(
+        "input",
+        atualizarResultadosCategorias
+    );
+
+
+    atualizarContadorCategorias();
+
+
+    /* =================================================
+       PRODUTOS EXCLUÍDOS
+    ================================================= */
+
+    const lista = document.getElementById(
+        "lista-produtos-excluidos"
+    );
+
+    const busca = document.getElementById(
+        "buscar-produto-exclusao"
+    );
+
+    const contador = document.getElementById(
+        "contador-excluidos"
+    );
+
+    const areaSelecionados = document.getElementById(
+        "selecionados-area"
+    );
+
+    const listaSelecionados = document.getElementById(
+        "selecionados-lista"
+    );
+
+    const selecionarTodos = document.getElementById(
+        "selecionar-todos-exclusao"
+    );
+
+    const resultadoBusca = document.getElementById(
+        "resultado-busca-exclusao"
+    );
+
+    const paginaInfo = document.getElementById(
+        "pagina-exclusao-info"
+    );
+
+    const paginaAtualTexto = document.getElementById(
+        "pagina-atual-exclusao"
+    );
+
+    const anterior = document.getElementById(
+        "pagina-anterior-exclusao"
+    );
+
+    const proxima = document.getElementById(
+        "pagina-proxima-exclusao"
+    );
+
+    const limpar = document.getElementById(
+        "limpar-selecionados"
+    );
+
+    const produtos = Array.from(
+        lista.querySelectorAll(".produto-exclusao")
+    );
+
+    const porPagina = 10;
+
+    let paginaAtual = 1;
+
+    let produtosFiltrados = [...produtos];
+
+
+    function selecionados() {
+
+        return produtos.filter(function (produto) {
+            return produto.querySelector("input").checked;
+        });
+
+    }
+
+
+    function atualizarSelecionados() {
+
+        const marcados = selecionados();
+
+        contador.textContent =
+            marcados.length +
+            (marcados.length === 1
+                ? " selecionado"
+                : " selecionados");
+
+        areaSelecionados.hidden = marcados.length === 0;
+
+        listaSelecionados.innerHTML = "";
+
+        marcados.forEach(function (produto) {
+
+            const nome = produto.querySelector(
+                ".produto-exclusao-nome"
+            ).textContent.trim();
+
+            const tag = document.createElement("span");
+
+            tag.className = "produto-selecionado-tag";
+
+            const texto = document.createElement("span");
+
+            texto.textContent = nome;
+
+            const remover = document.createElement("button");
+
+            remover.type = "button";
+
+            remover.textContent = "×";
+
+            remover.title = "Remover produto da exclusão";
+
+            remover.addEventListener("click", function () {
+
+                produto.querySelector("input").checked = false;
+
+                atualizarTudo();
+
+            });
+
+            tag.appendChild(texto);
+
+            tag.appendChild(remover);
+
+            listaSelecionados.appendChild(tag);
+
+        });
+
+    }
+
+
+    function atualizarPaginacao() {
+
+        const totalPaginas = Math.max(
+            1,
+            Math.ceil(produtosFiltrados.length / porPagina)
+        );
+
+        if (paginaAtual > totalPaginas) {
+            paginaAtual = totalPaginas;
+        }
+
+        const inicio = (paginaAtual - 1) * porPagina;
+
+        const fim = inicio + porPagina;
+
+        produtos.forEach(function (produto) {
+            produto.hidden = true;
+        });
+
+        produtosFiltrados.forEach(function (produto, indice) {
+
+            if (indice >= inicio && indice < fim) {
+                produto.hidden = false;
+            }
+
+        });
+
+        paginaAtualTexto.textContent =
+            paginaAtual + " / " + totalPaginas;
+
+        paginaInfo.textContent =
+            "Exibindo " +
+            Math.min(inicio + 1, produtosFiltrados.length) +
+            "–" +
+            Math.min(fim, produtosFiltrados.length) +
+            " de " +
+            produtosFiltrados.length;
+
+        anterior.disabled = paginaAtual <= 1;
+
+        proxima.disabled = paginaAtual >= totalPaginas;
+
+        atualizarCheckboxTodos();
+
+    }
+
+
+    function atualizarCheckboxTodos() {
+
+        const todosMarcados =
+            produtosFiltrados.length > 0 &&
+            produtosFiltrados.every(function (produto) {
+                return produto.querySelector("input").checked;
+            });
+
+        selecionarTodos.checked = todosMarcados;
+
+        selecionarTodos.indeterminate =
+            produtosFiltrados.some(function (produto) {
+                return produto.querySelector("input").checked;
+            }) && !todosMarcados;
+
+        selecionarTodos.disabled =
+            produtosFiltrados.length === 0;
+
+    }
+
+
+    function filtrarProdutos() {
+
+        const termo = busca.value
+            .trim()
+            .toLocaleLowerCase("pt-BR");
+
+        produtosFiltrados = produtos.filter(function (produto) {
+
+            const nome = produto.dataset.nome || "";
+
+            return nome.includes(termo);
+
+        });
+
+        paginaAtual = 1;
+
+        resultadoBusca.textContent =
+            produtosFiltrados.length +
+            (produtosFiltrados.length === 1
+                ? " produto encontrado"
+                : " produtos encontrados");
+
+        atualizarPaginacao();
+
+    }
+
+
+    function atualizarTudo() {
+
+        atualizarSelecionados();
+
+        atualizarPaginacao();
+
+    }
+
+
+    busca.addEventListener("input", filtrarProdutos);
+
+
+    anterior.addEventListener("click", function () {
+
+        if (paginaAtual > 1) {
+
+            paginaAtual--;
+
+            atualizarPaginacao();
+
+        }
+
+    });
+
+
+    proxima.addEventListener("click", function () {
+
+        const totalPaginas = Math.max(
+            1,
+            Math.ceil(produtosFiltrados.length / porPagina)
+        );
+
+        if (paginaAtual < totalPaginas) {
+
+            paginaAtual++;
+
+            atualizarPaginacao();
+
+        }
+
+    });
+
+
+    selecionarTodos.addEventListener("change", function () {
+
+        produtosFiltrados.forEach(function (produto) {
+
+            produto.querySelector("input").checked =
+                selecionarTodos.checked;
+
+        });
+
+        atualizarTudo();
+
+    });
+
+
+    produtos.forEach(function (produto) {
+
+        produto.querySelector("input").addEventListener(
+            "change",
+            atualizarTudo
+        );
+
+    });
+
+
+    limpar.addEventListener("click", function () {
+
+        produtos.forEach(function (produto) {
+            produto.querySelector("input").checked = false;
+        });
+
+        atualizarTudo();
+
+    });
+
+
+    filtrarProdutos();
+
+    atualizarTudo();
+
+});
+
+</script>
+
+{% endblock %}

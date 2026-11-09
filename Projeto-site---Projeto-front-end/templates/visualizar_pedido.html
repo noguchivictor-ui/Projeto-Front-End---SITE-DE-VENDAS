@@ -1,134 +1,427 @@
+
 {% extends "base.html" %}
 
-{% block title %} Visualizar Pedido {% endblock %}
+{% block title %}Visualizar Pedido{% endblock %}
 
 {% block content %}
 
-<h2> Detalhes do Pedido #{{ pedido['id_pedido'] }} </h2>
+<h2>Detalhes do Pedido #{{ pedido['id_pedido'] }}</h2>
 
-<h3> Informações do Pedido </h3>
+<h3>Informações do Pedido</h3>
+
+<h3>Dados para entrega</h3>
 
 <table>
     <tr>
-        <th> CPF do Cliente </th>
-        <td> {{ pedido['cpf_cliente'] or '—' }} </td>
+        <th>Recebedor</th>
+        <td>
+            {% if 'nome_entrega' in pedido.keys() %}
+                {{ pedido['nome_entrega'] or pedido['nome_cliente'] or '—' }}
+            {% else %}
+                {{ pedido['nome_cliente'] or '—' }}
+            {% endif %}
+        </td>
     </tr>
+
     <tr>
-        <th> Data do Pedido </th>
-        <td> {{ pedido['data_pedido'] }} </td>
+        <th>Telefone</th>
+        <td>
+            {% if 'telefone_entrega' in pedido.keys() %}
+                {{ pedido['telefone_entrega'] or pedido['telefone'] or '—' }}
+            {% else %}
+                {{ pedido['telefone'] or '—' }}
+            {% endif %}
+        </td>
     </tr>
+
     <tr>
-        <th> Status </th>
-        <td> {{ pedido['status'] }} </td>
+        <th>Endereço</th>
+        <td>
+            {% if 'endereco_entrega' in pedido.keys() %}
+                {{ pedido['endereco_entrega'] or pedido['endereco'] or '—' }}
+            {% else %}
+                {{ pedido['endereco'] or '—' }}
+            {% endif %}
+        </td>
     </tr>
-    {% if 'valor_frete' in pedido.keys() %}
+
     <tr>
-        <th> Frete </th>
-        <td> R$ {{ "%.2f"|format(pedido['valor_frete']) }} </td>
+        <th>CEP</th>
+        <td>
+            {% if 'cep_entrega' in pedido.keys() %}
+                {{ pedido['cep_entrega'] or pedido['cep'] or '—' }}
+            {% else %}
+                {{ pedido['cep'] or '—' }}
+            {% endif %}
+        </td>
     </tr>
-    {% endif %}
+
     <tr>
-        <th> Valor Total </th>
-        <td> R$ {{ "%.2f"|format(pedido['valor_total']) }} </td>
+        <th>E-mail</th>
+        <td>
+            {% if 'email_entrega' in pedido.keys() %}
+                {{ pedido['email_entrega'] or pedido['email'] or '—' }}
+            {% else %}
+                {{ pedido['email'] or '—' }}
+            {% endif %}
+        </td>
     </tr>
 </table>
+
 <br>
-<h3> Alterar Status </h3>
-<form method = "POST" action = "{{ url_for('atualizar_status_pedido', id_pedido=pedido['id_pedido']) }}" >
-    <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
+
+<table>
+    <tr>
+        <th>CPF do Cliente</th>
+        <td>{{ pedido['cpf_cliente'] or '—' }}</td>
+    </tr>
+
+    <tr>
+        <th>Data do Pedido</th>
+        <td>{{ pedido['data_pedido'] }}</td>
+    </tr>
+
+    <tr>
+        <th>Status</th>
+        <td>{{ pedido['status'] }}</td>
+    </tr>
+
+    <tr>
+        <th>Forma de pagamento</th>
+        <td>
+            {% if pedido['forma_pagamento'] == 'whatsapp' %}
+                WhatsApp
+            {% else %}
+                Pix
+            {% endif %}
+        </td>
+    </tr>
+
+    {% if 'valor_frete' in pedido.keys() %}
+    <tr>
+        <th>Frete</th>
+        <td>
+            R$ {{ "%.2f"|format(pedido['valor_frete'] or 0) }}
+        </td>
+    </tr>
+    {% endif %}
+
+    <tr>
+        <th>Valor Total</th>
+        <td>
+            R$ {{ "%.2f"|format(pedido['valor_total']) }}
+        </td>
+    </tr>
+</table>
+
+<br>
+
+<!-- PAGAMENTO -->
+
+<h3>Pagamento</h3>
+
+{% if pedido['forma_pagamento'] == 'whatsapp' %}
+
+    <p>
+        <strong>Forma de pagamento:</strong> WhatsApp
+    </p>
+
+    {% if pedido['status'] == 'Pendente' or pedido['status'] == 'Aguardando confirmação' %}
+
+        <p>
+            O cliente escolheu combinar o pagamento pelo WhatsApp.
+            Verifique se o dinheiro realmente entrou na conta da loja
+            antes de confirmar.
+        </p>
+
+        <p>
+            <strong>
+                Não confirme o pagamento apenas porque o cliente
+                enviou uma mensagem ou informou que pagou.
+            </strong>
+        </p>
+
+        <form
+            method="POST"
+            action="{{ url_for('confirmar_pagamento_pedido', id_pedido=pedido['id_pedido']) }}"
+            onsubmit="return confirm('Você verificou que o dinheiro entrou na conta da loja?');"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <button type="submit">
+                Confirmar recebimento
+            </button>
+        </form>
+
+    {% elif pedido['status'] == 'Pago' %}
+
+        <p>
+            Pagamento confirmado pelo administrador.
+        </p>
+
+    {% else %}
+
+        <p>
+            Status atual: {{ pedido['status'] }}
+        </p>
+
+    {% endif %}
+
+{% else %}
+
+    <p>
+        <strong>Forma de pagamento:</strong> Pix
+    </p>
+
+    {% if comprovante and comprovante['comprovante_pagamento'] %}
+
+        <p>
+            <strong>Status:</strong> {{ pedido['status'] }}
+        </p>
+
+        {% if comprovante['comprovante_enviado_em'] %}
+        <p>
+            <strong>Enviado em:</strong>
+            {{ comprovante['comprovante_enviado_em'] }}
+        </p>
+        {% endif %}
+
+        <p>
+            <a
+                href="{{ url_for('visualizar_comprovante_pix', id_pedido=pedido['id_pedido']) }}"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Visualizar comprovante enviado
+            </a>
+        </p>
+
+        {% if pedido['status'] == 'Aguardando confirmação' %}
+
+            <p>
+                Confira o comprovante e verifique se o dinheiro
+                realmente entrou na conta da loja antes de confirmar.
+            </p>
+
+            <div class="acoes-comprovante">
+
+                <form
+                    method="POST"
+                    action="{{ url_for('confirmar_pagamento_pedido', id_pedido=pedido['id_pedido']) }}"
+                    onsubmit="return confirm('Confirma que o Pix foi recebido na conta da loja?');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button type="submit">
+                        Confirmar pagamento
+                    </button>
+                </form>
+
+                <br>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('rejeitar_comprovante_pix', id_pedido=pedido['id_pedido']) }}"
+                    onsubmit="return confirm('Deseja rejeitar este comprovante? O cliente poderá enviar outro.');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button type="submit" class="botao-excluir">
+                        Rejeitar comprovante
+                    </button>
+                </form>
+
+            </div>
+
+        {% elif pedido['status'] == 'Pago' %}
+
+            <p>
+                Pagamento confirmado.
+            </p>
+
+        {% else %}
+
+            <p>
+                O comprovante está registrado, mas o pedido
+                não está aguardando confirmação.
+            </p>
+
+        {% endif %}
+
+    {% else %}
+
+        <p>
+            Nenhum comprovante enviado pelo cliente.
+        </p>
+
+        {% if pedido['status'] == 'Aguardando confirmação' %}
+            <p>
+                <strong>
+                    Atenção: o pedido está aguardando confirmação,
+                    mas não possui comprovante cadastrado.
+                </strong>
+            </p>
+        {% endif %}
+
+    {% endif %}
+
+{% endif %}
+
+<br>
+
+<!-- ALTERAR STATUS -->
+
+<h3>Alterar Status</h3>
+
+<form
+    method="POST"
+    action="{{ url_for('atualizar_status_pedido', id_pedido=pedido['id_pedido']) }}"
 >
-    <label for = "status" > Status: </label>
-    <select name = "status" id = "status" >
-        <option value = "Pendente"
-            {% if pedido['status'] == 'Pendente' %}
-                selected
-            {% endif %} > Pendente
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="status">Status:</label>
+
+    <select name="status" id="status">
+
+        <option value="Pendente" {% if pedido['status'] == 'Pendente' %}selected{% endif %}>
+            Pendente
         </option>
-        <option value="Aguardando confirmação"
-            {% if pedido['status'] == 'Aguardando confirmação' %}
-                selected
-            {% endif %} > Aguardando confirmação
+
+        <option value="Aguardando confirmação" {% if pedido['status'] == 'Aguardando confirmação' %}selected{% endif %}>
+            Aguardando confirmação
         </option>
-        <option value="Pago" 
-            {% if pedido['status'] == 'Pago' %}
-                selected
-            {% endif %} > Pago 
+
+        <option value="Pago" {% if pedido['status'] == 'Pago' %}selected{% endif %}>
+            Pago
         </option>
-        <option
-            value = "Em andamento"
-            {% if pedido['status'] == 'Em andamento' %}
-                selected
-            {% endif %} > Em andamento
+
+        <option value="Em andamento" {% if pedido['status'] == 'Em andamento' %}selected{% endif %}>
+            Em andamento
         </option>
-        <option
-            value = "Enviado"
-            {% if pedido['status'] == 'Enviado' %}
-                selected
-            {% endif %} > Enviado
+
+        <option value="Enviado" {% if pedido['status'] == 'Enviado' %}selected{% endif %}>
+            Enviado
         </option>
-        <option
-            value = "Entregue"
-            {% if pedido['status'] == 'Entregue' %}
-                selected
-            {% endif %} > Entregue
+
+        <option value="Entregue" {% if pedido['status'] == 'Entregue' %}selected{% endif %}>
+            Entregue
         </option>
-        <option
-            value = "Cancelado"
-            {% if pedido['status'] == 'Cancelado' %}
-                selected
-            {% endif %} > Cancelado
+
+        <option value="Cancelado" {% if pedido['status'] == 'Cancelado' %}selected{% endif %}>
+            Cancelado
         </option>
+
     </select>
-    <button type = "submit" > Atualizar Status </button>
+
+    <button type="submit">
+        Atualizar Status
+    </button>
+
 </form>
+
 <br>
-<h3> Itens do Pedido </h3>
+
+<!-- ITENS DO PEDIDO -->
+
+<h3>Itens do Pedido</h3>
 
 {% if itens_pedido %}
 
 <table>
+
     <thead>
         <tr>
             <th>ID do Pedido</th>
-            <th> Produto </th>
-            <th> Quantidade </th>
-            <th> Preço Unitário </th>
-            <th> Desconto </th>
-            <th> Ação </th>
+            <th>Produto</th>
+            <th>Quantidade</th>
+            <th>Preço Unitário</th>
+            <th>Desconto</th>
+            <th>Ação</th>
         </tr>
     </thead>
+
     <tbody>
+
         {% for item in itens_pedido %}
 
         <tr>
-            <td>{{ pedido['id_pedido'] }}</td>
-            <td> {{ item['nome_produto'] or 'Produto removido' }} </td>
-            <td> {{ item['quantidade'] }} </td>
-            <td> R$ {{ "%.2f"|format(item['preco_unitario']) }} </td>
-            <td> R$ {{ "%.2f"|format(item['desconto']) }} </td>
+
             <td>
-                <form method = "POST" action = "{{ url_for('excluir_item_pedido', id_pedido=item['id_item']) }}" >
-                    <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-                    <button type = "submit" class = "botao-excluir" > Excluir </button>
-                </form>
+                {{ pedido['id_pedido'] }}
             </td>
+
+            <td>
+                {{ item['nome_produto'] or 'Produto removido' }}
+
+                {% if item.opcoes_personalizadas %}
+
+                    <ul class="combo-itens">
+
+                        {% for op in item.opcoes_personalizadas %}
+
+                            <li>
+                                {{ op.grupo }}: {{ op.nome }}
+
+                                {% if op.preco|float > 0 %}
+                                    (+ R$ {{ '%.2f'|format(op.preco) }})
+                                {% endif %}
+                            </li>
+
+                        {% endfor %}
+
+                    </ul>
+
+                {% endif %}
+            </td>
+
+            <td>
+                {{ item['quantidade'] }}
+            </td>
+
+            <td>
+                R$ {{ "%.2f"|format(item['preco_unitario']) }}
+            </td>
+
+            <td>
+                R$ {{ "%.2f"|format(item['desconto']) }}
+            </td>
+
+            <td>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('excluir_item_pedido', id_pedido=item['id_item']) }}"
+                    onsubmit="return confirm('Deseja excluir este item do pedido?');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button type="submit" class="botao-excluir">
+                        Excluir
+                    </button>
+                </form>
+
+            </td>
+
         </tr>
+
         {% endfor %}
+
     </tbody>
+
 </table>
+
 {% else %}
 
-<p> Este pedido não possui itens cadastrados. </p>
+<p>
+    Este pedido não possui itens cadastrados.
+</p>
 
 {% endif %}
+
 <br>
-<a href = "{{ url_for('pedido') }}" class = "botao botao-voltar" > Voltar para Pedidos </a>
+
+<a href="{{ url_for('pedido') }}" class="botao botao-voltar">
+    Voltar para Pedidos
+</a>
 
 {% endblock %}

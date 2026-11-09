@@ -1,210 +1,586 @@
+
 {% extends "loja_base.html" %}
 
 {% block title %}Início{% endblock %}
 
 {% block hero %}
-<section class="inicio-topo">
-  <div class="inicio-caixa">
-    <div class="inicio-cartao">
 
-      {% if loja.banner_imagem %}
-        <img src="{{ url_for('static', filename='imagens/' ~ loja.banner_imagem) }}"
-             alt="{{ loja.nome_loja }}"
-             class="inicio-logo img-inicio proporcao-{{ loja.banner_proporcao }}"
-             style="--img-tamanho: {{ loja.banner_tamanho }}px;">
-      {% else %}
-        <div class="inicio-logo inicio-logo-icone" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor"
-               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 9h16l-1.2 10.2a1.5 1.5 0 0 1-1.5 1.3H6.7a1.5 1.5 0 0 1-1.5-1.3L4 9z"/>
-            <path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2"/>
-          </svg>
-        </div>
-      {% endif %}
+{% if banners_home %}
 
-      <h1>{{ loja.banner_titulo or loja.nome_loja }}</h1>
-      <p>{{ loja.banner_texto or "Descubra nossos produtos e aproveite ofertas especiais para você." }}</p>
-      <a href="{{ url_for('produtos') }}" class="inicio-botao">Ver produtos</a>
+<section class="banner-slider"
+         aria-label="Campanhas da loja"
+         data-banner-slider>
 
-    </div>
-  </div>
-</section>
-{% endblock %}
+    <div class="banner-slides">
 
-{% block content %}
+        {% for b in banners_home %}
 
-<!-- Carrossel de destaques -->
-{% set destaques = [] %}
-{% set vistos = [] %}
+        <div class="banner-slide {% if loop.first %}ativo{% endif %}">
 
-{% for lista in (promocoes|default([]), mais_vendidos|default([]), produto|default([])) %}
-    {% for p in lista %}
-        {% if p['id_produto'] not in vistos and destaques|length < 10 %}
-            {% set _ = vistos.append(p['id_produto']) %}
-            {% set _ = destaques.append(p) %}
-        {% endif %}
-    {% endfor %}
-{% endfor %}
+            <picture>
+                <source
+                    media="(max-width: 768px)"
+                    srcset="{{ url_for('static', filename='imagens/' + (b['imagem_mobile'] or b['imagem'])) }}"
+                >
 
-{% if destaques %}
+                <img
+                    src="{{ url_for('static', filename='imagens/' + (b['imagem_desktop'] or b['imagem'])) }}"
+                    alt="{{ b['titulo'] or loja.nome_loja }}"
+                >
+            </picture>
 
-<section class="bloco-home carrossel" aria-label="Destaques" data-carrossel>
+            {% if b['titulo'] or b['subtitulo'] %}
 
-    <div class="secao-topo">
-        <h2>Destaques</h2>
+            <div class="banner-texto">
 
-        <div class="carrossel-controles">
-            <button type="button" class="carrossel-seta" data-dir="-1" aria-label="Anterior">‹</button>
-            <button type="button" class="carrossel-seta" data-dir="1" aria-label="Próximo">›</button>
-        </div>
-    </div>
+                {% if b['titulo'] %}
+                <h2>{{ b['titulo'] }}</h2>
+                {% endif %}
 
-    <div class="carrossel-faixa">
-        {% for p in destaques %}
-            <div class="carrossel-item">
-                {% include "_loja_card_produto.html" %}
+                {% if b['subtitulo'] %}
+                <p>{{ b['subtitulo'] }}</p>
+                {% endif %}
+
             </div>
+
+            {% endif %}
+
+        </div>
+
         {% endfor %}
+
+    </div>
+
+    {% if banners_home|length > 1 %}
+
+    <button type="button"
+            class="banner-nav anterior"
+            aria-label="Banner anterior">
+        ‹
+    </button>
+
+    <button type="button"
+            class="banner-nav proximo"
+            aria-label="Próximo banner">
+        ›
+    </button>
+
+    <div class="banner-dots">
+
+        {% for b in banners_home %}
+
+        <button
+            type="button"
+            aria-label="Ir para banner {{ loop.index }}"
+            class="{% if loop.first %}ativo{% endif %}">
+        </button>
+
+        {% endfor %}
+
+    </div>
+
+    {% endif %}
+
+</section>
+
+{% else %}
+
+<section class="inicio-topo">
+
+    <div class="inicio-caixa">
+
+        <div class="inicio-cartao">
+
+            <h1>{{ loja.banner_titulo or loja.nome_loja }}</h1>
+
+            <p>
+                {{ loja.banner_texto or 'Descubra nossos produtos e aproveite ofertas especiais para você.' }}
+            </p>
+
+            <a href="{{ url_for('produtos') }}" class="inicio-botao">
+                Ver produtos
+            </a>
+
+        </div>
+
     </div>
 
 </section>
 
 {% endif %}
+
+{% endblock %}
+
+
+{% block content %}
+
+<!-- BANNER DA PROMOÇÃO GERAL -->
+
+{% if promocao_geral_ativa %}
+
+<section class="banner-promocao-geral">
+
+    <div class="banner-promocao-conteudo">
+
+        <div class="banner-promocao-info">
+
+            <span class="banner-promocao-selo">
+                OFERTA ESPECIAL
+            </span>
+
+            <h2>
+                Uma oferta para aproveitar!
+            </h2>
+
+            <p>
+                Aproveite {{ promocao_geral_ativa['percentual']|round|int }}%
+                OFF em produtos selecionados da nossa loja.
+            </p>
+
+            <a href="{{ url_for('produtos') }}"
+               class="banner-promocao-botao">
+                Aproveitar promoção →
+            </a>
+
+        </div>
+
+        <div class="banner-promocao-desconto">
+
+            <span>{{ promocao_geral_ativa['percentual']|round|int }}%</span>
+
+            <strong>OFF</strong>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endif %}
+
+
+<!-- PRODUTOS EM DESTAQUE -->
+
+{% if destaques %}
+
+<section class="bloco-home carrossel" aria-label="Produtos em destaque" data-carrossel>
+
+    <div class="secao-topo">
+
+        <div>
+            <p class="sobretitulo">Seleção especial</p>
+            <h2>Em destaque</h2>
+        </div>
+
+        <div class="carrossel-controles">
+
+            <button type="button" class="carrossel-seta" data-dir="-1" aria-label="Anterior">
+                ‹
+            </button>
+
+            <button type="button" class="carrossel-seta" data-dir="1" aria-label="Próximo">
+                ›
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="carrossel-faixa">
+
+        {% for p in destaques %}
+
+        <div class="carrossel-item">
+            {% include "_loja_card_produto.html" %}
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endif %}
+
+
+<!-- CATEGORIAS -->
+
+{% if categorias_loja %}
+
+<section class="bloco-home categorias-home">
+
+    <div class="secao-topo">
+
+        <div>
+            <p class="sobretitulo">Encontre o que procura</p>
+            <h2>Explore por categoria</h2>
+        </div>
+
+    </div>
+
+    <div class="categorias-grade">
+
+        {% for categoria in categorias_loja %}
+
+        <a
+            class="categoria-home-card"
+            href="{{ url_for('produtos', categoria_id=categoria['id_categoria']) }}"
+        >
+
+            <span>{{ categoria['nome_categoria'] }}</span>
+            <b>→</b>
+
+        </a>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endif %}
+
+
+<!-- COMBOS -->
 
 {% if combos %}
 
 <section class="bloco-home">
 
     <div class="secao-topo">
+
         <h2>Combos</h2>
-        <a href="{{ url_for('produtos') }}" class="link-simples">Ver todos</a>
+
+        <a href="{{ url_for('produtos') }}" class="link-simples">
+            Ver todos
+        </a>
+
     </div>
 
     <div class="grade">
+
         {% for c in combos %}
-            {% include "_loja_card_combo.html" %}
+        {% include "_loja_card_combo.html" %}
         {% endfor %}
+
     </div>
 
 </section>
 
 {% endif %}
+
+
+<!-- PROMOÇÕES -->
 
 {% if promocoes %}
 
 <section class="bloco-home">
 
     <div class="secao-topo">
-        <h2>Promoções</h2>
+
+        <div>
+            <p class="sobretitulo">Oportunidades especiais</p>
+            <h2>Promoções</h2>
+        </div>
+
     </div>
 
     <div class="grade">
+
         {% for p in promocoes %}
-            {% include "_loja_card_produto.html" %}
+        {% include "_loja_card_produto.html" %}
         {% endfor %}
+
     </div>
 
 </section>
 
 {% endif %}
+
+
+<!-- MAIS VENDIDOS -->
 
 {% if mais_vendidos %}
 
 <section class="bloco-home">
 
     <div class="secao-topo">
-        <h2>Mais vendidos</h2>
+
+        <div>
+            <p class="sobretitulo">Favoritos das clientes</p>
+            <h2>Mais vendidos</h2>
+        </div>
+
     </div>
 
     <div class="grade">
+
         {% for p in mais_vendidos %}
-            {% include "_loja_card_produto.html" %}
+        {% include "_loja_card_produto.html" %}
         {% endfor %}
+
     </div>
 
 </section>
 
 {% endif %}
 
+
+<!-- NOVIDADES -->
+
 <section class="bloco-home">
 
     <div class="secao-topo">
-        <h2>Novidades</h2>
-        <a href="{{ url_for('produtos') }}" class="link-simples">Ver todos</a>
+
+        <div>
+            <p class="sobretitulo">Acabaram de chegar</p>
+            <h2>Novidades</h2>
+        </div>
+
+        <a href="{{ url_for('produtos') }}" class="link-simples">
+            Ver todos
+        </a>
+
     </div>
 
     {% if produto %}
 
-        <div class="grade">
-            {% for p in produto %}
-                {% include "_loja_card_produto.html" %}
-            {% endfor %}
-        </div>
+    <div class="grade">
+
+        {% for p in produto %}
+        {% include "_loja_card_produto.html" %}
+        {% endfor %}
+
+    </div>
 
     {% else %}
 
-        <div class="vazio">
-            <h3>Nenhum produto à venda por enquanto</h3>
-            <p>Volte em breve.</p>
-        </div>
+    <div class="vazio">
+
+        <h3>Nenhum produto à venda por enquanto</h3>
+
+        <p>Volte em breve.</p>
+
+    </div>
 
     {% endif %}
 
 </section>
 
+
+<!-- INFORMAÇÕES DA LOJA -->
+
 <section class="faixa-info">
+
     <div>Estoque atualizado em tempo real</div>
+
     <div>Altere o carrinho antes de finalizar</div>
+
     <div>Acompanhe o pedido pelo CPF</div>
+
 </section>
+
+
+<!-- JAVASCRIPT DO CARROSSEL DE PRODUTOS -->
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+
     document.querySelectorAll("[data-carrossel]").forEach(function (car) {
+
         var faixa = car.querySelector(".carrossel-faixa");
         var primeiro = faixa.querySelector(".carrossel-item");
         var timer = null;
 
-        if (!primeiro) { return; }
+        if (!primeiro) {
+            return;
+        }
 
         function passo() {
             return primeiro.getBoundingClientRect().width + 24;
         }
 
         function mover(dir) {
-            var noFim = faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 4;
+
+            var noFim =
+                faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 4;
 
             if (dir > 0 && noFim) {
-                faixa.scrollTo({ left: 0, behavior: "smooth" });
+
+                faixa.scrollTo({
+                    left: 0,
+                    behavior: "smooth"
+                });
+
             } else if (dir < 0 && faixa.scrollLeft <= 4) {
-                faixa.scrollTo({ left: faixa.scrollWidth, behavior: "smooth" });
+
+                faixa.scrollTo({
+                    left: faixa.scrollWidth,
+                    behavior: "smooth"
+                });
+
             } else {
-                faixa.scrollBy({ left: dir * passo(), behavior: "smooth" });
+
+                faixa.scrollBy({
+                    left: dir * passo(),
+                    behavior: "smooth"
+                });
+
             }
+
         }
 
-        function parar() { clearInterval(timer); timer = null; }
+        function parar() {
+            clearInterval(timer);
+            timer = null;
+        }
 
         function iniciar() {
-            if (timer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return; }
-            timer = setInterval(function () { mover(1); }, 4500);
+
+            if (
+                timer ||
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ) {
+                return;
+            }
+
+            timer = setInterval(function () {
+                mover(1);
+            }, 4500);
+
         }
 
         car.querySelectorAll(".carrossel-seta").forEach(function (botao) {
+
             botao.addEventListener("click", function () {
+
                 mover(Number(botao.dataset.dir));
+
                 parar();
                 iniciar();
+
             });
+
         });
 
         car.addEventListener("mouseenter", parar);
         car.addEventListener("mouseleave", iniciar);
+
         car.addEventListener("focusin", parar);
         car.addEventListener("focusout", iniciar);
 
         iniciar();
+
     });
+
+});
+</script>
+
+
+<!-- JAVASCRIPT DO BANNER -->
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const root = document.querySelector("[data-banner-slider]");
+
+    if (!root) {
+        return;
+    }
+
+    const track = root.querySelector(".banner-slides");
+
+    const slides = [
+        ...root.querySelectorAll(".banner-slide")
+    ];
+
+    const dots = [
+        ...root.querySelectorAll(".banner-dots button")
+    ];
+
+    let index = 0;
+    let timer = null;
+
+    function show(n) {
+
+        index = (n + slides.length) % slides.length;
+
+        track.style.transform =
+            "translateX(-" + (index * 100) + "%)";
+
+        dots.forEach(function (dot, k) {
+
+            dot.classList.toggle("ativo", k === index);
+
+        });
+
+    }
+
+    function next() {
+        show(index + 1);
+    }
+
+    function stop() {
+
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+
+    }
+
+    function start() {
+
+        stop();
+
+        if (
+            slides.length > 1 &&
+            !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+
+            timer = setInterval(next, 5000);
+
+        }
+
+    }
+
+    const proximo = root.querySelector(".proximo");
+    const anterior = root.querySelector(".anterior");
+
+    proximo.addEventListener("click", function () {
+
+        next();
+        start();
+
+    });
+
+    anterior.addEventListener("click", function () {
+
+        show(index - 1);
+        start();
+
+    });
+
+    dots.forEach(function (dot, k) {
+
+        dot.addEventListener("click", function () {
+
+            show(k);
+            start();
+
+        });
+
+    });
+
+    root.addEventListener("mouseenter", stop);
+    root.addEventListener("mouseleave", start);
+
+    root.addEventListener("focusin", stop);
+    root.addEventListener("focusout", start);
+
+    show(0);
+    start();
+
 });
 </script>
 

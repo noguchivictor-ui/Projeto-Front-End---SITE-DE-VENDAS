@@ -6,85 +6,361 @@
 
 <div class="titulo-pagina">
     <h1>Promoções e mais vendidos</h1>
-
     <p>
-        Um preço promocional menor que o normal coloca o produto em <strong>Promoções</strong>.
-        Marque <strong>Mais vendido</strong> para destacá-lo.
+        Escolha os produtos que deseja destacar na loja.
+        Gerencie promoções e produtos mais vendidos separadamente.
     </p>
 </div>
 
-{% if produto %}
-<form method="POST">
-    <input
-    type="hidden"
-    name="csrf_token"
-    value="{{ csrf_token() }}"
->
-    <div class="clientes-tabela-container">
-        <table class="clientes-tabela">
-            <thead>
-                <tr>
-                    <th>Produto</th>
-                    <th>Preço normal</th>
-                    <th>Preço promocional (R$)</th>
-                    <th>Desconto</th>
-                    <th>Mais vendido</th>
-                </tr>
-            </thead>
 
-            <tbody>
-                {% for p in produto %}
-                <tr>
-                    <td>{{ p['nome_produto'] }}</td>
+<!-- ==================================================
+     PROMOÇÕES
+================================================== -->
 
-                    <td>
-                        R$ {{ "%.2f"|format(p['preco']) }}
-                    </td>
+<section class="gestao-promocoes">
 
-                    <td>
-                        <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            max="{{ p['preco'] }}"
-                            name="promo_{{ p['id_produto'] }}"
-                            value="{{ '%.2f'|format(p['preco_promocional']) if p['preco_promocional'] else '' }}"
-                            placeholder="Sem promoção"
-                            class="campo-tabela"
-                        >
-                    </td>
+    <div class="gestao-cabecalho">
+        <div>
+            <h2>Promoções</h2>
+            <p>Produtos que possuem preço promocional.</p>
+        </div>
 
-                    <td>
-                        {% if em_promocao(p) %}
-                            {{ percentual_desconto(p) }}%
-                        {% else %}
-                            —
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        <input
-                            type="checkbox"
-                            name="mv_{{ p['id_produto'] }}"
-                            {% if p['mais_vendido'] %}checked{% endif %}
-                        >
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <span class="gestao-contagem">
+            {{ produtos_promocao|length }} produtos
+        </span>
     </div>
 
-    <div class="botoes-formulario">
-        <button type="submit" class="botao-cadastrar">
-            Salvar promoções
+    <form method="POST" class="gestao-adicionar"
+          id="form-promocao">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <input type="hidden" name="acao"
+               value="adicionar_promocao">
+
+        <input type="hidden"
+               name="id_produto"
+               id="id-produto-promocao">
+
+        <div class="gestao-campo busca-produto">
+            <label>Buscar produto</label>
+
+            <input
+                type="search"
+                id="busca-promocao"
+                placeholder="Digite o nome do produto..."
+                autocomplete="off"
+            >
+
+            <div class="busca-resultados"
+                 id="resultados-promocao"></div>
+
+            <div class="produto-selecionado"
+                 id="selecionado-promocao">
+            </div>
+        </div>
+
+        <div class="gestao-campo">
+            <label>Preço promocional (R$)</label>
+
+            <input
+                type="number"
+                name="preco_promocional"
+                min="0.01"
+                step="0.01"
+                placeholder="Ex.: 19,90"
+                required
+            >
+        </div>
+
+        <button type="submit"
+                class="botao-cadastrar"
+                id="botao-promocao"
+                disabled>
+            + Adicionar à promoção
         </button>
+
+    </form>
+
+    <div class="gestao-lista">
+
+        {% for p in produtos_promocao %}
+
+        <div class="gestao-produto">
+
+            <div class="gestao-produto-info">
+                <strong>{{ p['nome_produto'] }}</strong>
+
+                <div class="gestao-precos">
+                    <span class="preco-normal">
+                        R$ {{ "%.2f"|format(p['preco'])|replace('.', ',') }}
+                    </span>
+
+                    <strong class="preco-promo">
+                        R$ {{ "%.2f"|format(p['preco_promocional'])|replace('.', ',') }}
+                    </strong>
+
+                    <span class="desconto-badge">
+                        -{{ percentual_desconto(p) }}%
+                    </span>
+                </div>
+            </div>
+
+            <form method="POST">
+                <input type="hidden" name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <input type="hidden" name="acao"
+                       value="remover_promocao">
+
+                <input type="hidden" name="id_produto"
+                       value="{{ p['id_produto'] }}">
+
+                <button type="submit" class="gestao-remover">
+                    Remover promoção
+                </button>
+            </form>
+
+        </div>
+
+        {% else %}
+
+        <div class="gestao-vazio">
+            Nenhum produto em promoção.
+        </div>
+
+        {% endfor %}
+
     </div>
 
-</form>
+</section>
 
-{% else %}
-    <p>Cadastre produtos primeiro.</p>
-{% endif %}
+
+<!-- ==================================================
+     MAIS VENDIDOS
+================================================== -->
+
+<section class="gestao-promocoes">
+
+    <div class="gestao-cabecalho">
+        <div>
+            <h2>Mais vendidos</h2>
+            <p>Produtos destacados como mais vendidos na loja.</p>
+        </div>
+
+        <span class="gestao-contagem">
+            {{ produtos_mais_vendidos|length }} produtos
+        </span>
+    </div>
+
+    <form method="POST"
+          class="gestao-adicionar gestao-adicionar-simples"
+          id="form-mais-vendido">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <input type="hidden" name="acao"
+               value="adicionar_mais_vendido">
+
+        <input type="hidden"
+               name="id_produto"
+               id="id-produto-mais-vendido">
+
+        <div class="gestao-campo busca-produto">
+            <label>Buscar produto</label>
+
+            <input
+                type="search"
+                id="busca-mais-vendido"
+                placeholder="Digite o nome do produto..."
+                autocomplete="off"
+            >
+
+            <div class="busca-resultados"
+                 id="resultados-mais-vendido"></div>
+
+            <div class="produto-selecionado"
+                 id="selecionado-mais-vendido">
+            </div>
+        </div>
+
+        <button type="submit"
+                class="botao-cadastrar"
+                id="botao-mais-vendido"
+                disabled>
+            + Adicionar aos mais vendidos
+        </button>
+
+    </form>
+
+    <div class="gestao-lista">
+
+        {% for p in produtos_mais_vendidos %}
+
+        <div class="gestao-produto">
+
+            <div class="gestao-produto-info">
+                <strong>{{ p['nome_produto'] }}</strong>
+
+                <div class="gestao-precos">
+                    <span class="preco-normal">
+                        R$ {{ "%.2f"|format(p['preco'])|replace('.', ',') }}
+                    </span>
+
+                    <span class="mais-vendido-badge">
+                        Mais vendido
+                    </span>
+                </div>
+            </div>
+
+            <form method="POST">
+                <input type="hidden" name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <input type="hidden" name="acao"
+                       value="remover_mais_vendido">
+
+                <input type="hidden" name="id_produto"
+                       value="{{ p['id_produto'] }}">
+
+                <button type="submit" class="gestao-remover">
+                    Remover destaque
+                </button>
+            </form>
+
+        </div>
+
+        {% else %}
+
+        <div class="gestao-vazio">
+            Nenhum produto marcado como mais vendido.
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- ==================================================
+     DADOS DOS PRODUTOS E BUSCA
+================================================== -->
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const produtos = [
+        {% for p in produto %}
+        {
+            id: {{ p['id_produto']|tojson }},
+            nome: {{ p['nome_produto']|tojson }},
+            preco: {{ p['preco']|tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    function configurarBusca(config) {
+
+        const campo = document.getElementById(config.busca);
+        const resultados = document.getElementById(config.resultados);
+        const selecionado = document.getElementById(config.selecionado);
+        const idProduto = document.getElementById(config.id);
+        const botao = document.getElementById(config.botao);
+
+        campo.addEventListener("input", function () {
+
+            const termo = campo.value.trim().toLocaleLowerCase("pt-BR");
+
+            idProduto.value = "";
+            selecionado.innerHTML = "";
+            botao.disabled = true;
+            resultados.innerHTML = "";
+
+            if (!termo) {
+                resultados.style.display = "none";
+                return;
+            }
+
+            const encontrados = produtos.filter(function (p) {
+                return p.nome.toLocaleLowerCase("pt-BR").includes(termo);
+            });
+
+            if (encontrados.length === 0) {
+                resultados.innerHTML =
+                    '<div class="busca-sem-resultado">Nenhum produto encontrado.</div>';
+
+                resultados.style.display = "block";
+                return;
+            }
+
+            encontrados.forEach(function (p) {
+
+                const item = document.createElement("button");
+                item.type = "button";
+                item.className = "busca-item";
+
+                const nome = document.createElement("strong");
+                nome.textContent = p.nome;
+
+                const preco = document.createElement("span");
+                preco.textContent = "R$ " +
+                    Number(p.preco).toFixed(2).replace(".", ",");
+
+                item.appendChild(nome);
+                item.appendChild(preco);
+
+                item.addEventListener("click", function () {
+
+                    idProduto.value = p.id;
+                    campo.value = p.nome;
+
+                    selecionado.textContent =
+                        "Produto selecionado: " + p.nome;
+
+                    selecionado.style.display = "block";
+
+                    resultados.innerHTML = "";
+                    resultados.style.display = "none";
+
+                    botao.disabled = false;
+                });
+
+                resultados.appendChild(item);
+            });
+
+            resultados.style.display = "block";
+        });
+
+        document.addEventListener("click", function (event) {
+            if (
+                !campo.contains(event.target) &&
+                !resultados.contains(event.target)
+            ) {
+                resultados.style.display = "none";
+            }
+        });
+    }
+
+    configurarBusca({
+        busca: "busca-promocao",
+        resultados: "resultados-promocao",
+        selecionado: "selecionado-promocao",
+        id: "id-produto-promocao",
+        botao: "botao-promocao"
+    });
+
+    configurarBusca({
+        busca: "busca-mais-vendido",
+        resultados: "resultados-mais-vendido",
+        selecionado: "selecionado-mais-vendido",
+        id: "id-produto-mais-vendido",
+        botao: "botao-mais-vendido"
+    });
+
+});
+</script>
 
 {% endblock %}
