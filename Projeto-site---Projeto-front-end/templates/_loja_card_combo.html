@@ -1,47 +1,76 @@
-{# Card de combo: espera a variável c (combo vindo de banco.listar_combos). #}
+
+{# =====================================================
+   CARD DE COMBO
+   Espera a variável c (combo vindo de banco.listar_combos)
+===================================================== #}
 
 <article class="card card-combo">
 
-    <a href="{{ url_for('combo_detalhe', id_combo=c['id_combo']) }}" class="card-link-imagem">
+    <a
+        href="{{ url_for('combo_detalhe', id_combo=c['id_combo']) }}"
+        class="card-link-imagem"
+    >
         <div class="card-imagem">
+
             <span class="selo selo-combo">Combo</span>
 
             {% if c['imagem'] %}
-            <img src="{{ url_for('static', filename='imagens/' ~ c['imagem']) }}" alt="{{ c['nome'] }}"
-                class="imagem-produto" loading="lazy">
+                <img
+                    src="{{ url_for('static', filename='imagens/' ~ c['imagem']) }}"
+                    alt="{{ c['nome'] }}"
+                    class="imagem-produto"
+                    loading="lazy"
+                >
             {% else %}
-            <div class="imagem-placeholder">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
-                    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-                </svg>
-                <span>Combo</span>
-            </div>
+                <div class="imagem-placeholder">
+                    <svg
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
+                        <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+                    </svg>
+                    <span>Combo</span>
+                </div>
             {% endif %}
+
         </div>
     </a>
 
     <div class="card-corpo">
 
         <h3>
-            <a href="{{ url_for('combo_detalhe', id_combo=c['id_combo']) }}" class="card-link-titulo">
+            <a
+                href="{{ url_for('combo_detalhe', id_combo=c['id_combo']) }}"
+                class="card-link-titulo"
+            >
                 {{ c['nome'] }}
             </a>
         </h3>
 
         {% if c['descricao'] %}
-        <p class="card-descricao">{{ c['descricao'] }}</p>
+            <p class="card-descricao">
+                {{ c['descricao'] }}
+            </p>
         {% endif %}
 
         <ul class="combo-itens">
+
             {% for i in c['itens'] %}
-            <li>
-                {{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}
-            </li>
+                <li>
+                    {{ i['qtd_no_combo'] }}× {{ i['nome_produto'] }}
+                </li>
             {% else %}
-            <li>Itens do combo não informados.</li>
+                <li>Itens do combo não informados.</li>
             {% endfor %}
+
         </ul>
 
         {% set valor_separado = c['valor_separado']|default(0, true)|float %}
@@ -53,9 +82,9 @@
             <div class="preco-bloco">
 
                 {% if economia > 0 %}
-                <s class="preco-antigo">
-                    R$ {{ "%.2f"|format(valor_separado)|replace('.', ',') }}
-                </s>
+                    <s class="preco-antigo">
+                        R$ {{ "%.2f"|format(valor_separado)|replace('.', ',') }}
+                    </s>
                 {% endif %}
 
                 <strong class="preco">
@@ -65,36 +94,55 @@
             </div>
 
             {% if economia > 0 %}
-            <span class="etiqueta etiqueta-ok">
-                Economize R$ {{ "%.2f"|format(economia)|replace('.', ',') }}
-            </span>
+                <span class="etiqueta etiqueta-ok">
+                    Economize R$ {{ "%.2f"|format(economia)|replace('.', ',') }}
+                </span>
             {% endif %}
 
         </div>
 
         {% if c['disponivel']|default(0, true)|int > 0 %}
 
-        <form action="{{ url_for('adicionar_combo_carrinho', id_combo=c['id_combo']) }}" method="POST"
-            class="form-comprar">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="qtd-combo-{{ c['id_combo'] }}" class="sr-only">
-                Quantidade
-            </label>
+            <form
+                action="{{ url_for('adicionar_combo_carrinho', id_combo=c['id_combo']) }}"
+                method="POST"
+                class="form-comprar"
+            >
 
-            <input type="number" id="qtd-combo-{{ c['id_combo'] }}" name="quantidade" value="1" min="1"
-                max="{{ c['max_unidades'] }}" required>
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
 
-            <button type="submit" class="btn btn-principal">
-                Adicionar
-            </button>
+                <label
+                    for="qtd-combo-{{ c['id_combo'] }}"
+                    class="sr-only"
+                >
+                    Quantidade
+                </label>
 
-        </form>
+                <input
+                    type="number"
+                    id="qtd-combo-{{ c['id_combo'] }}"
+                    name="quantidade"
+                    value="1"
+                    min="1"
+                    max="{{ c['max_unidades'] }}"
+                    required
+                >
+
+                <button type="submit" class="btn btn-principal">
+                    Adicionar
+                </button>
+
+            </form>
 
         {% else %}
 
-        <button type="button" class="btn btn-desativado" disabled>
-            Indisponível
-        </button>
+            <button type="button" class="btn btn-desativado" disabled>
+                Indisponível
+            </button>
 
         {% endif %}
 

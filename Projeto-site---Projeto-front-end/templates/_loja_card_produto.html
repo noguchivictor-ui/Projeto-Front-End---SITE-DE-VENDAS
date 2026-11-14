@@ -1,7 +1,7 @@
 
 {# =====================================================
-CARD DE PRODUTO
-Usado em loja_home.html e loja_produtos.html
+   CARD DE PRODUTO
+   Usado em loja_home.html e loja_produtos.html
 ===================================================== #}
 
 {% set link_produto = url_for(
@@ -10,27 +10,20 @@ Usado em loja_home.html e loja_produtos.html
 ) %}
 
 {% set preco_original = p['preco']|default(0, true)|float %}
-
-{# Preço final: considera promoção individual e geral #}
 {% set preco_exibido = preco_final(p) %}
-
-{# Preço calculado pela promoção geral #}
 {% set preco_global = preco_promocao_geral(p) %}
 
-{# Verifica se a promoção geral determinou o preço final #}
 {% set promocao_global_aplicada = (
     preco_global is not none
     and preco_exibido == preco_global
     and preco_global < preco_original
 ) %}
 
-{# Verifica se existe desconto #}
 {% set tem_desconto = (
     preco_exibido < preco_original
     and preco_original > 0
 ) %}
 
-{# Calcula percentual de desconto #}
 {% if tem_desconto %}
     {% set desconto = (
         (preco_original - preco_exibido)
@@ -40,9 +33,7 @@ Usado em loja_home.html e loja_produtos.html
     {% set desconto = 0 %}
 {% endif %}
 
-{# Estoque #}
 {% set estoque = p['estoque']|default(0, true)|int %}
-
 
 <article class="card card-produto-clicavel">
 
@@ -56,41 +47,24 @@ Usado em loja_home.html e loja_produtos.html
         <!-- Imagem e selo -->
         <div class="card-imagem">
 
-            <!-- Selo de promoção -->
             {% if promocao_global_aplicada %}
-
-                <span class="selo selo-sale">
-                    SALE
-                </span>
-
+                <span class="selo selo-sale">SALE</span>
             {% elif tem_desconto %}
-
-                <span class="selo selo-promo">
-                    -{{ desconto }}%
-                </span>
-
+                <span class="selo selo-promo">-{{ desconto }}%</span>
             {% elif p['mais_vendido']|default(0, true) %}
-
-                <span class="selo selo-vendido">
-                    Mais vendido
-                </span>
-
+                <span class="selo selo-vendido">Mais vendido</span>
             {% endif %}
 
             <!-- Imagem do produto -->
             {% if p['imagem'] %}
-
                 <img
                     src="{{ url_for('static', filename='imagens/' ~ p['imagem']) }}"
                     alt="{{ p['nome_produto'] }}"
                     class="imagem-produto"
                     loading="lazy"
                 >
-
             {% else %}
-
                 <div class="imagem-placeholder">
-
                     <svg
                         width="40"
                         height="40"
@@ -105,11 +79,8 @@ Usado em loja_home.html e loja_produtos.html
                         <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
                         <path d="M9 10V6a3 3 0 0 1 6 0v4" />
                     </svg>
-
                     <span>Sem imagem</span>
-
                 </div>
-
             {% endif %}
 
         </div>
@@ -120,11 +91,9 @@ Usado em loja_home.html e loja_produtos.html
             <h3>{{ p['nome_produto'] }}</h3>
 
             {% if p['descricao'] %}
-
                 <p class="card-descricao">
                     {{ p['descricao'] }}
                 </p>
-
             {% endif %}
 
             <!-- Preços -->
@@ -133,44 +102,30 @@ Usado em loja_home.html e loja_produtos.html
                 <div class="preco-bloco">
 
                     {% if tem_desconto %}
-
                         <s class="preco-antigo">
                             R$ {{ "%.2f"|format(preco_original)|replace('.', ',') }}
                         </s>
-
-                        <strong class="preco">
-                            R$ {{ "%.2f"|format(preco_exibido)|replace('.', ',') }}
-                        </strong>
-
-                    {% else %}
-
-                        <strong class="preco">
-                            R$ {{ "%.2f"|format(preco_exibido)|replace('.', ',') }}
-                        </strong>
-
                     {% endif %}
+
+                    <strong class="preco">
+                        R$ {{ "%.2f"|format(preco_exibido)|replace('.', ',') }}
+                    </strong>
 
                 </div>
 
                 <!-- Estoque -->
                 {% if estoque > 0 and estoque <= 5 %}
-
                     <span class="etiqueta etiqueta-alerta">
                         Restam {{ estoque }}
                     </span>
-
                 {% elif estoque > 0 %}
-
                     <span class="etiqueta etiqueta-ok">
                         Disponível
                     </span>
-
                 {% else %}
-
                     <span class="etiqueta etiqueta-fim">
                         Esgotado
                     </span>
-
                 {% endif %}
 
             </div>
@@ -232,13 +187,11 @@ Usado em loja_home.html e loja_produtos.html
             class="btn-adicionar-carrinho"
             {% if estoque <= 0 %}disabled{% endif %}
         >
-
             {% if estoque > 0 %}
                 Adicionar
             {% else %}
                 Produto esgotado
             {% endif %}
-
         </button>
 
     </form>

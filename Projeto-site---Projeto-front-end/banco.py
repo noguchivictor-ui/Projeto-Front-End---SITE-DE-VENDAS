@@ -347,6 +347,20 @@ def buscar_produto(id_produto):
 
     return produto
 
+def obter_ids_produtos_favoritos_validos():
+    """
+    Retorna os IDs dos produtos ativos e não arquivados.
+    """
+    with conexao_segura() as banco:
+        produtos = banco.execute("""
+            SELECT id_produto
+            FROM produtos
+            WHERE ativo = 1
+              AND COALESCE(arquivado, 0) = 0
+        """).fetchall()
+
+    return [int(p["id_produto"]) for p in produtos]
+
 
 def adicionar_produto(
     nome_produto,

@@ -8,8 +8,8 @@ from flask import (
     session,
     Response,
     jsonify,
-    send_from_directory
-)
+    send_from_directory)
+
 import tema
 from flask import Response, jsonify
 
@@ -35,10 +35,8 @@ import ssl
 from email.message import EmailMessage
 
 from functools import wraps
-from werkzeug.security import (
-    generate_password_hash,
-    check_password_hash
-)
+from werkzeug.security import (generate_password_hash,
+                               check_password_hash)
 
 from flask_wtf.csrf import CSRFProtect
 from flask_wtf.csrf import CSRFError
@@ -48,24 +46,21 @@ from datetime import timedelta, date
 
 from werkzeug.utils import secure_filename
 
-from validacoes import (
-    validar_nomeCliente,
-    validar_nomeProduto,
-    validar_telefone,
-    validar_cep,
-    validar_endereco,
-    validar_preco,
-    validar_estoque,
-    validar_cpf,
-    validar_email,
-    validar_senha
-)
+from validacoes import (validar_nomeCliente,
+                        validar_nomeProduto,
+                        validar_telefone,
+                        validar_cep,
+                        validar_endereco,
+                        validar_preco,
+                        validar_estoque,
+                        validar_cpf,
+                        validar_email,
+                        validar_senha)
 
 from dotenv import load_dotenv
 load_dotenv()
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
-
 
 # =========================================================
 # CONFIGURAÇÃO DO FLASK
@@ -73,63 +68,48 @@ from urllib.parse import quote
 
 app = Flask(__name__)
 
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=[]
+)
+
 # ============================================================
 # COMPROVANTES PIX - ARMAZENAMENTO PRIVADO
 # ============================================================
 
-PASTA_COMPROVANTES_PIX = os.path.join(
-    app.instance_path,
-    "comprovantes_pix"
-)
+PASTA_COMPROVANTES_PIX = os.path.join(app.instance_path, "comprovantes_pix")
 
-os.makedirs(
-    PASTA_COMPROVANTES_PIX,
-    exist_ok=True
-)
+os.makedirs(PASTA_COMPROVANTES_PIX, exist_ok=True)
 
 TAMANHO_MAXIMO_COMPROVANTE = 5 * 1024 * 1024
 
-EXTENSOES_COMPROVANTE = {
-    ".jpg",
-    ".jpeg",
-    ".png",
-    ".webp",
-    ".pdf"
-}
+EXTENSOES_COMPROVANTE = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 
 CHAVE_SECRETA = os.environ.get("FLASK_SECRET_KEY")
 
 if not CHAVE_SECRETA:
-    raise RuntimeError(
-        "Configure a variável de ambiente FLASK_SECRET_KEY "
-        "antes de iniciar a aplicação."
-    )
+    raise RuntimeError("Configure a variável de ambiente FLASK_SECRET_KEY "
+                       "antes de iniciar a aplicação.")
 
-app.config.update(
-    SECRET_KEY=CHAVE_SECRETA,
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=(
-        os.environ.get("FLASK_ENVIRONMENT") == "production"
-    ),
-    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30)
-)
+app.config.update(SECRET_KEY=CHAVE_SECRETA,
+                  SESSION_COOKIE_HTTPONLY=True,
+                  SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=(os.environ.get("FLASK_ENVIRONMENT") == "production"),
+                  PERMANENT_SESSION_LIFETIME=timedelta(minutes=30))
 
 csrf = CSRFProtect(app)
 
 @app.errorhandler(CSRFError)
 def tratar_erro_csrf(erro):
-    """
-    Acontece quando a página ficou aberta e a sessão mudou
-    (por exemplo, login em outra aba). Em vez de mostrar um erro
-    técnico, avisa e volta para uma página segura.
-    """
+
+    # Acontece quando a página ficou aberta e a sessão mudou
+    #(por exemplo, login em outra aba). Em vez de mostrar um erro
+    #técnico, avisa e volta para uma página segura.
+    
     app.logger.warning("Erro CSRF: %s", erro.description)
 
-    flash(
-        "A página ficou desatualizada. Tente novamente.",
-        "erro"
-    )
+    flash("A página ficou desatualizada. Tente novamente.", "erro")
 
     if request.path.startswith("/admin") or administrador_logado():
         return redirect(url_for("admin_produtos") if administrador_logado()
@@ -137,22 +117,17 @@ def tratar_erro_csrf(erro):
 
     return redirect(url_for("index"))
 
-
 def renovar_sessao(manter=("carrinho",)):
-    """
-    Limpa a sessão (segurança no login), mas mantém o carrinho e o
+
+    """Limpa a sessão (segurança no login), mas mantém o carrinho e o
     token CSRF. Sem manter o token CSRF, páginas abertas em outras
-    abas passam a dar "CSRF tokens do not match".
-    """
-    guardado = {
-        chave: session[chave]
-        for chave in (*manter, "csrf_token")
-        if chave in session
-    }
+    abas passam a dar "CSRF tokens do not match"."""
+
+    guardado = {chave: session[chave] for chave in (*manter, "csrf_token") if chave in session}
 
     session.clear()
     session.update(guardado)
-
+    
 
 @app.errorhandler(429)
 def tratar_excesso_de_tentativas(erro):
@@ -162,38 +137,11 @@ def tratar_excesso_de_tentativas(erro):
         429
     )
 
-
-limiter = Limiter(
-    get_remote_address,
-    app=app,
-    default_limits=[],
-    storage_uri=os.environ.get(
-        "RATELIMIT_STORAGE_URI",
-        "memory://"
-    )
-)
-
-limiter.init_app(app)
-
-PASTA_IMAGENS = os.path.join(
-    app.static_folder,
-    "imagens"
-)
-
+# CONFIGURAÇÕES DE ARQUIVOS E BANCO DE DADOS
+PASTA_IMAGENS = os.path.join(app.static_folder, "imagens")
 os.makedirs(PASTA_IMAGENS, exist_ok=True)
-
-EXTENSOES_PERMITIDAS = {
-    ".jpg",
-    ".jpeg",
-    ".png",
-    ".webp"
-}
-
-CAMINHO_BANCO = os.path.join(
-    app.root_path,
-    "loja.db"
-)
-
+EXTENSOES_PERMITIDAS = {".jpg", ".jpeg", ".png", ".webp"}
+CAMINHO_BANCO = os.path.join(app.root_path, "loja.db")
 
 # =========================================================
 # CONFIGURAÇÕES DISPONÍVEIS NOS TEMPLATES
@@ -201,10 +149,9 @@ CAMINHO_BANCO = os.path.join(
 
 @app.context_processor
 def disponibilizar_configuracoes_loja():
-    """
-    Disponibiliza as configurações da loja em todos os templates.
-    """
-
+    
+    """Disponibiliza as configurações da loja em todos os templates."""
+    
     try:
         config = banco.obter_config()
 
@@ -221,125 +168,73 @@ def disponibilizar_configuracoes_loja():
             loja["banner_proporcao"] = "quadrado"
 
     except Exception:
-        app.logger.exception(
-            "Erro ao carregar as configurações da loja."
-        )
-
+        app.logger.exception("Erro ao carregar as configurações da loja.")
         loja = banco.CONFIG_PADRAO.copy()
 
-    return {
-        "loja": loja,
-        "somente_digitos": somente_digitos
-    }
-
+    return {"loja": loja, "somente_digitos": somente_digitos}
 
 @app.context_processor
 def injetar_carrinho():
-    """
-    Disponibiliza informações do carrinho e funções de preços.
-    """
+    
+    """Disponibiliza informações do carrinho e funções de preços."""
 
-    return {
-        "qtd_carrinho": sum(
-            item.get("quantidade", 0)
-            for item in session.get("carrinho", [])
-        ),
-        "em_promocao": em_promocao,
-        "preco_final": preco_final,
-        "percentual_desconto": percentual_desconto
-    }
-
+    return {"qtd_carrinho": sum(item.get("quantidade", 0) for item in session.get("carrinho", [])),
+            "em_promocao": em_promocao, "preco_final": preco_final, "percentual_desconto": percentual_desconto}
 
 @app.context_processor
 def disponibilizar_categorias_loja():
-    """Disponibiliza as categorias no menu da loja em todos os templates."""
+    
+    """Disponibiliza as categorias no menu da loja em todos os templates"""
+
     try:
         categorias_loja = banco.listar_categorias()
     except Exception:
-        app.logger.exception(
-            "Erro ao carregar categorias da loja."
-        )
+        app.logger.exception("Erro ao carregar categorias da loja.")
         categorias_loja = []
-
     return {"categorias_loja": categorias_loja}
-
 
 # =========================================================
 # FUNÇÕES AUXILIARES
 # =========================================================
 
 def conectar_banco():
-    conexao = sqlite3.connect(
-        CAMINHO_BANCO,
-        timeout=10
-    )
-
+    conexao = sqlite3.connect(CAMINHO_BANCO, timeout=10)
     conexao.row_factory = sqlite3.Row
     conexao.execute("PRAGMA foreign_keys = ON")
-
     return conexao
 
-
 def garantir_colunas_promocoes():
-    """
-    Cria as colunas de promoção caso ainda não existam.
-    """
+   
+    """Cria as colunas de promoção caso ainda não existam."""
 
     conexao = conectar_banco()
-
     try:
         cursor = conexao.cursor()
 
-        colunas = {
-            coluna["name"]
-            for coluna in cursor.execute(
-                "PRAGMA table_info(produtos)"
-            ).fetchall()
-        }
-
-        if not colunas:
-            raise sqlite3.OperationalError(
-                "A tabela produtos não foi encontrada."
-            )
+        colunas = {coluna["name"] for coluna in cursor.execute("PRAGMA table_info(produtos)").fetchall()}
+        if not colunas: raise sqlite3.OperationalError("A tabela produtos não foi encontrada.")
 
         if "preco_promocional" not in colunas:
-            cursor.execute("""
-                ALTER TABLE produtos
-                ADD COLUMN preco_promocional REAL DEFAULT NULL
-            """)
+            cursor.execute("""ALTER TABLE produtos ADD COLUMN preco_promocional REAL DEFAULT NULL""")
 
         if "mais_vendido" not in colunas:
-            cursor.execute("""
-                ALTER TABLE produtos
-                ADD COLUMN mais_vendido INTEGER NOT NULL DEFAULT 0
-            """)
+            cursor.execute("""ALTER TABLE produtos ADD COLUMN mais_vendido INTEGER NOT NULL DEFAULT 0""")
 
         conexao.commit()
-
     except Exception:
         conexao.rollback()
         raise
-
     finally:
         conexao.close()
 
-
 def somente_digitos(texto):
-    return "".join(
-        caractere
-        for caractere in (texto or "")
-        if caractere.isdigit()
-    )
-
+    return "".join(caractere for caractere in (texto or "") if caractere.isdigit())
 
 def ler_quantidade(padrao=1):
     try:
-        return int(
-            request.form.get("quantidade", padrao)
-        )
+        return int(request.form.get("quantidade", padrao))
     except (TypeError, ValueError):
         return 0
-
 
 def em_promocao(produto):
     """
@@ -349,20 +244,9 @@ def em_promocao(produto):
     try:
         preco_normal = float(produto["preco"])
         preco_promocional = produto["preco_promocional"]
-
-        return (
-            preco_promocional is not None
-            and 0 < float(preco_promocional) < preco_normal
-        )
-
-    except (
-        KeyError,
-        TypeError,
-        ValueError,
-        IndexError
-    ):
+        return (preco_promocional is not None and 0 < float(preco_promocional) < preco_normal)
+    except (KeyError, TypeError, ValueError, IndexError):
         return False
-
 
 def preco_final(produto):
     """
@@ -375,7 +259,6 @@ def preco_final(produto):
 
     try:
         preco_normal = float(produto["preco"])
-
         if preco_normal <= 0:
             return 0.0
 
@@ -415,29 +298,16 @@ def percentual_desconto(produto):
 
     try:
         preco_normal = float(produto["preco"])
-        preco_promocional = float(
-            produto["preco_promocional"]
-        )
+        preco_promocional = float(produto["preco_promocional"])
 
-        return round(
-            (1 - preco_promocional / preco_normal) * 100
-        )
-
-    except (
-        KeyError,
-        TypeError,
-        ValueError,
-        ZeroDivisionError
-    ):
+        return round((1 - preco_promocional / preco_normal) * 100)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
         return 0
-
-
 
 def montar_carrinho():
     """
     Devolve:
     (produtos_carrinho, valor_total, combos_carrinho)
-
     Calcula:
     - Preço promocional do produto
     - Adicional das opções selecionadas
@@ -454,7 +324,6 @@ def montar_carrinho():
     estoque_usado = {}
 
     for item in session.get("carrinho", []):
-
         if not isinstance(item, dict):
             continue
 
@@ -487,25 +356,13 @@ def montar_carrinho():
             if quantidade <= 0:
                 continue
 
-            carrinho_atualizado.append({
-                "tipo": "combo",
-                "id_combo": id_combo,
-                "quantidade": quantidade
-            })
+            carrinho_atualizado.append({"tipo": "combo", "id_combo": id_combo, "quantidade": quantidade})
 
             indice_carrinho = len(carrinho_atualizado) - 1
 
-            subtotal = round(
-                float(combo["preco"]) * quantidade,
-                2
-            )
+            subtotal = round(float(combo["preco"]) * quantidade, 2)
 
-            combos_carrinho.append({
-                "combo": combo,
-                "quantidade": quantidade,
-                "subtotal": subtotal,
-                "indice_carrinho": indice_carrinho
-            })
+            combos_carrinho.append({"combo": combo, "quantidade": quantidade, "subtotal": subtotal, "indice_carrinho": indice_carrinho})
 
             valor_total += subtotal
             continue
@@ -538,6 +395,7 @@ def montar_carrinho():
         # ==================================================
         # CONTROLE DE ESTOQUE TOTAL
         # ==================================================
+
         ja_utilizado = estoque_usado.get(id_produto, 0)
         estoque_restante = max(0, estoque - ja_utilizado)
 
@@ -549,87 +407,61 @@ def montar_carrinho():
         # ==================================================
         # OPÇÕES ESCOLHIDAS
         # ==================================================
+
         ids_opcoes = item.get("opcoes_ids", [])
 
         if not isinstance(ids_opcoes, (list, tuple)):
             ids_opcoes = []
 
         try:
-            opcoes_escolhidas = melhorias.obter_opcoes_selecionadas(
-                id_produto,
-                ids_opcoes
-            )
+            opcoes_escolhidas = melhorias.obter_opcoes_selecionadas(id_produto,ids_opcoes)
         except (ValueError, TypeError):
             # Não permite manter no carrinho uma configuração
             # inválida ou que não respeita grupos obrigatórios.
             continue
 
-        ids_opcoes_validos = sorted(
-            int(op["id"]) for op in opcoes_escolhidas
-        )
+        ids_opcoes_validos = sorted(int(op["id"]) for op in opcoes_escolhidas)
 
-        adicional = sum(
-            float(op.get("preco", 0) or 0)
-            for op in opcoes_escolhidas
-        )
+        adicional = sum(float(op.get("preco", 0) or 0) for op in opcoes_escolhidas)
 
         # ==================================================
         # SALVA O ITEM ATUALIZADO NA SESSÃO
         # ==================================================
-        carrinho_atualizado.append({
-            "tipo": "produto",
-            "id_produto": id_produto,
-            "quantidade": quantidade,
-            "opcoes_ids": ids_opcoes_validos
-        })
+
+        carrinho_atualizado.append({"tipo": "produto", "id_produto": id_produto, "quantidade": quantidade, "opcoes_ids": ids_opcoes_validos})
 
         indice_carrinho = len(carrinho_atualizado) - 1
 
-        estoque_usado[id_produto] = (
-            ja_utilizado + quantidade
-        )
+        estoque_usado[id_produto] = (ja_utilizado + quantidade)
 
         # ==================================================
         # CÁLCULO DOS PREÇOS
         # ==================================================
-        preco_unitario = round(
-            float(preco_final(produto)) + adicional,
-            2
-        )
 
-        subtotal = round(
-            preco_unitario * quantidade,
-            2
-        )
+        preco_unitario = round(float(preco_final(produto)) + adicional, 2)
 
-        produtos_carrinho.append({
-            "produto": produto,
-            "quantidade": quantidade,
-            "subtotal": subtotal,
-            "preco_unitario": preco_unitario,
-            "opcoes": opcoes_escolhidas,
-            "adicional": round(adicional, 2),
-            "indice_carrinho": indice_carrinho
-        })
+        subtotal = round( preco_unitario * quantidade, 2)
+
+        produtos_carrinho.append({"produto": produto,
+                                  "quantidade": quantidade,
+                                  "subtotal": subtotal,
+                                  "preco_unitario": preco_unitario,
+                                  "opcoes": opcoes_escolhidas,
+                                  "adicional": round(adicional, 2),
+                                  "indice_carrinho": indice_carrinho})
 
         valor_total += subtotal
 
     # Atualiza a sessão com os itens válidos
+
     session["carrinho"] = carrinho_atualizado
     session.modified = True
-
-    return (
-        produtos_carrinho,
-        round(valor_total, 2),
-        combos_carrinho
-    )
+    return (produtos_carrinho, round(valor_total, 2), combos_carrinho)
 
 def normalizar_preco(valor):
     if valor is None:
         raise ValueError("Informe um preço.")
-
     valor = str(valor).strip().replace(",", ".")
-
     try:
         preco = float(valor)
     except (ValueError, TypeError):
@@ -649,7 +481,6 @@ def como_dicionario(registro):
 
     return dict(registro)
 
-
 # =========================================================
 # AUTENTICAÇÃO E PROTEÇÃO DE ROTAS
 # =========================================================
@@ -657,19 +488,14 @@ def como_dicionario(registro):
 def cliente_logado():
     return session.get("cliente_id") is not None
 
-
 def administrador_logado():
     return session.get("admin_id") is not None
-
 
 def exigir_cliente(funcao):
     @wraps(funcao)
     def wrapper(*args, **kwargs):
         if not cliente_logado():
-            flash(
-                "Entre na sua conta de cliente para continuar.",
-                "erro"
-            )
+            flash("Entre na sua conta de cliente para continuar.", "erro")
 
             return redirect(url_for("login_cliente"))
 
@@ -677,15 +503,11 @@ def exigir_cliente(funcao):
 
     return wrapper
 
-
 def exigir_administrador(funcao):
     @wraps(funcao)
     def wrapper(*args, **kwargs):
         if not administrador_logado():
-            flash(
-                "Faça login como administrador para acessar esta área.",
-                "erro"
-            )
+            flash("Faça login como administrador para acessar esta área.", "erro")
 
             return redirect(url_for("login_admin"))
 
@@ -693,10 +515,10 @@ def exigir_administrador(funcao):
 
     return wrapper
 
-
 # =========================================================
 # LOJA - PÁGINA INICIAL
 # =========================================================
+
 
 
 @app.route("/")
@@ -704,40 +526,51 @@ def index():
     try:
         garantir_colunas_promocoes()
 
+        # Configurações da loja
         config = banco.obter_config()
 
         loja = banco.CONFIG_PADRAO.copy()
-        loja.update(dict(config))
 
+        if config:
+            loja.update(dict(config))
+
+        # Produtos ativos
         produtos = banco.listar_produtos() or []
 
-        # Não exibe produtos inativos para os clientes.
         produtos_ativos = [
-            produto
-            for produto in produtos
-            if produto["ativo"] == 1
+            p for p in produtos
+            if int(p["ativo"] or 0) == 1
         ]
 
-        combos = banco.listar_combos(
-            apenas_ativos=True
-        ) or []
+        # Combos ativos
+        combos = banco.listar_combos(apenas_ativos=True) or []
+
+        # Produtos em promoção
+        promocoes = [
+            p for p in produtos_ativos
+            if preco_final(p) < float(p["preco"] or 0)
+        ]
 
         conexao = conectar_banco()
 
         try:
-            promocoes = [
-                p for p in produtos_ativos
-                if preco_final(p) < float(p["preco"] or 0)
-            ]
+            # Mais vendidos
+            try:
+                mais_vendidos = conexao.execute("""
+                    SELECT *
+                    FROM produtos
+                    WHERE ativo = 1
+                    AND mais_vendido = 1
+                    ORDER BY nome_produto
+                """).fetchall()
 
-            mais_vendidos = conexao.execute("""
-                SELECT *
-                FROM produtos
-                WHERE ativo = 1
-                  AND mais_vendido = 1
-                ORDER BY nome_produto
-            """).fetchall()
+            except sqlite3.OperationalError:
+                app.logger.exception(
+                    "Erro ao carregar os produtos mais vendidos."
+                )
+                mais_vendidos = []
 
+            # Produtos em destaque
             try:
                 destaques = conexao.execute("""
                     SELECT p.*
@@ -745,24 +578,35 @@ def index():
                     JOIN produtos_destaque d
                         ON d.produto_id = p.id_produto
                     WHERE p.ativo = 1
-                      AND d.ativo = 1
+                    AND d.ativo = 1
                     ORDER BY p.nome_produto
                 """).fetchall()
 
             except sqlite3.OperationalError:
+                app.logger.exception(
+                    "Erro ao carregar os produtos em destaque."
+                )
                 destaques = []
 
-            # Banners ativos da página inicial.
-            banners_home = conexao.execute("""
-                SELECT *
-                FROM banners
-                WHERE ativo = 1
-                ORDER BY ordem, id
-            """).fetchall()
+            # Banners ativos da página inicial
+            try:
+                banners_home = conexao.execute("""
+                    SELECT *
+                    FROM banners
+                    WHERE ativo = 1
+                    ORDER BY ordem, id
+                """).fetchall()
+
+            except sqlite3.OperationalError:
+                app.logger.exception(
+                    "Erro ao carregar os banners da página inicial."
+                )
+                banners_home = []
 
         finally:
             conexao.close()
 
+        # Envia os dados para a página inicial
         return render_template(
             "loja_home.html",
             loja=loja,
@@ -797,16 +641,11 @@ def index():
             banners_home=[]
         )
 
-
 # =========================================================
 # ADMINISTRAÇÃO - PRODUTOS
 # =========================================================
 
-
-@app.route(
-    "/produtos/cadastrar",
-    methods=["GET", "POST"]
-)
+@app.route("/produtos/cadastrar", methods=["GET", "POST"])
 @exigir_administrador
 def cadastrar_produtos():
     categorias = banco.listar_categorias()
@@ -822,60 +661,37 @@ def cadastrar_produtos():
 
         if tem_opcoes not in ("sim", "nao"):
             flash("Seleção de opções inválida.", "erro")
-            return render_template(
-                "cadastrar_produtos.html",
-                categorias=categorias
-            )
+            return render_template("cadastrar_produtos.html", categorias=categorias)
 
         # VALIDAR NOME
         valido, mensagem = validar_nomeProduto(nome_produto)
 
         if not valido:
             flash(mensagem, "erro")
-            return render_template(
-                "cadastrar_produtos.html",
-                categorias=categorias
-            )
+            return render_template("cadastrar_produtos.html", categorias=categorias)
 
         # VALIDAR PREÇO
         valido, mensagem = validar_preco(preco_formulario)
 
         if not valido:
             flash(mensagem, "erro")
-            return render_template(
-                "cadastrar_produtos.html",
-                categorias=categorias
-            )
+            return render_template("cadastrar_produtos.html", categorias=categorias)
 
         # VALIDAR ESTOQUE
         valido, mensagem = validar_estoque(estoque_formulario)
 
         if not valido:
             flash(mensagem, "erro")
-            return render_template(
-                "cadastrar_produtos.html",
-                categorias=categorias
-            )
+            return render_template("cadastrar_produtos.html", categorias=categorias)
 
         # CATEGORIA
-        categoria_texto = request.form.get(
-            "categoria_id", ""
-        ).strip()
+        categoria_texto = request.form.get("categoria_id", "").strip()
 
         try:
-            categoria_id = (
-                int(categoria_texto)
-                if categoria_texto
-                else None
-            )
+            categoria_id = (int(categoria_texto) if categoria_texto else None)
 
-            if (
-                categoria_id is not None
-                and banco.buscar_categoria(categoria_id) is None
-            ):
-                raise ValueError(
-                    "A categoria selecionada não existe."
-                )
+            if (categoria_id is not None and banco.buscar_categoria(categoria_id) is None):
+                raise ValueError("A categoria selecionada não existe.")
 
             preco = normalizar_preco(preco_formulario)
             estoque = int(estoque_formulario)
@@ -884,43 +700,24 @@ def cadastrar_produtos():
             # FOTOS DO PRODUTO
             # ==========================================
 
-            arquivos_imagens = [
-                arquivo
-                for arquivo in request.files.getlist("imagens")
-                if arquivo and arquivo.filename
-            ]
+            arquivos_imagens = [arquivo for arquivo in request.files.getlist("imagens") if arquivo and arquivo.filename]
 
             try:
-                indice_principal = int(
-                    request.form.get(
-                        "imagem_principal_indice",
-                        "0"
-                    )
-                )
+                indice_principal = int(request.form.get( "imagem_principal_indice", "0"))
             except (TypeError, ValueError):
-                raise ValueError(
-                    "A seleção da foto principal é inválida."
-                )
+                raise ValueError("A seleção da foto principal é inválida.")
 
             if arquivos_imagens:
 
                 if not 0 <= indice_principal < len(arquivos_imagens):
-                    raise ValueError(
-                        "Selecione uma foto principal válida."
-                    )
+                    raise ValueError("Selecione uma foto principal válida.")
 
-                arquivo_principal = arquivos_imagens[
-                    indice_principal
-                ]
+                arquivo_principal = arquivos_imagens[indice_principal]
 
-                nome_imagem = salvar_imagem(
-                    arquivo_principal
-                )
+                nome_imagem = salvar_imagem(arquivo_principal)
 
                 if not nome_imagem:
-                    raise ValueError(
-                        "Não foi possível salvar a foto principal."
-                    )
+                    raise ValueError("Não foi possível salvar a foto principal.")
 
                 imagens_secundarias = [
                     arquivo
@@ -3430,6 +3227,13 @@ def produtos():
         preco_max=request.args.get("preco_max", "")
     )
 
+@app.route("/api/produtos/favoritos-validos")
+def produtos_favoritos_validos():
+    ids = banco.obter_ids_produtos_favoritos_validos()
+
+    return jsonify({
+        "ids": ids
+    })
 
 # =========================================================
 # GERENCIAMENTO DE COMBOS

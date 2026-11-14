@@ -47,8 +47,9 @@
                 <!-- MENU DE CATEGORIAS -->
                 <details class="menu-categorias">
                     <summary aria-label="Abrir categorias" title="Categorias">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" aria-hidden="true">
                             <path d="M4 6h16"></path>
                             <path d="M4 12h16"></path>
                             <path d="M4 18h16"></path>
@@ -93,7 +94,8 @@
                         border: none;
                         {% endif %}
                     ">
-                        <img class="marca-logo" src="{{ url_for('static', filename='imagens/' + loja.logo) }}"
+                        <img class="marca-logo"
+                            src="{{ url_for('static', filename='imagens/' + loja.logo) }}"
                             alt="Logo {{ loja.nome_loja }}"
                             style="object-fit: {{ 'cover' if logo_ajuste == 'cover' else 'contain' }};">
                     </span>
@@ -113,16 +115,20 @@
                 </nav>
 
                 <!-- BUSCA -->
-                <form method="GET" action="{{ url_for('produtos') }}" class="busca-topo" role="search">
+                <form method="GET" action="{{ url_for('produtos') }}"
+                    class="busca-topo" role="search">
 
                     <label for="q" class="sr-only">Buscar</label>
 
-                    <input type="search" id="q" name="q" value="{{ request.args.get('q', '') }}"
+                    <input type="search" id="q" name="q"
+                        value="{{ request.args.get('q', '') }}"
                         placeholder="Buscar produtos">
 
                     <button type="submit" aria-label="Buscar">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round"
+                            aria-hidden="true">
                             <circle cx="11" cy="11" r="7" />
                             <path d="m20 20-3.5-3.5" />
                         </svg>
@@ -140,12 +146,14 @@
                             {{ session.get('cliente_nome', 'Cliente') }}
                         </span>
 
-                        <a href="{{ url_for('alterar_senha_cliente') }}" class="atalho-conta">
+                        <a href="{{ url_for('alterar_senha_cliente') }}"
+                            class="atalho-conta">
                             Alterar senha
                         </a>
 
                         <form method="POST" action="{{ url_for('logout_cliente') }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="csrf_token"
+                                value="{{ csrf_token() }}">
 
                             <button type="submit" class="btn-sair-topo">
                                 Sair
@@ -167,23 +175,31 @@
                     </div>
 
                     <!-- FAVORITOS -->
-                    <button type="button" class="atalho-favoritos" id="abrir-favoritos" aria-label="Abrir favoritos"
+                    <button type="button"
+                        class="atalho-favoritos"
+                        id="abrir-favoritos"
+                        aria-label="Abrir favoritos"
                         aria-expanded="false">
 
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path
-                                d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                        <svg width="20" height="20" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
                         </svg>
 
                         <span id="contador-favoritos">0</span>
                     </button>
 
                     <!-- CARRINHO -->
-                    <a href="{{ url_for('carrinho') }}" class="atalho-carrinho" aria-label="Abrir carrinho">
+                    <a href="{{ url_for('carrinho') }}"
+                        class="atalho-carrinho"
+                        aria-label="Abrir carrinho">
 
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
                             <path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2-1.8H8.4a2 2 0 0 1-2-1.8L5 7Z" />
                             <path d="M9 10V6a3 3 0 0 1 6 0v4" />
                         </svg>
@@ -199,7 +215,10 @@
         </header>
 
         <!-- PAINEL DE FAVORITOS -->
-        <aside class="painel-favoritos" id="painel-favoritos" hidden aria-label="Produtos favoritos">
+        <aside class="painel-favoritos"
+            id="painel-favoritos"
+            hidden
+            aria-label="Produtos favoritos">
 
             <div class="painel-favoritos-topo">
                 <strong>Seus favoritos</strong>
@@ -242,7 +261,8 @@
 
         <footer class="rodape">
 
-            <section class="faixa-info rodape-info" aria-label="Informações da loja">
+            <section class="faixa-info rodape-info"
+                aria-label="Informações da loja">
                 <div>Estoque atualizado em tempo real</div>
                 <div>Altere seu carrinho antes de finalizar</div>
                 <div>Acompanhe seu pedido após a compra</div>
@@ -274,7 +294,9 @@
                     <strong>Atendimento</strong>
 
                     {% if whatsapp_ativo and whatsapp %}
-                    <a href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener noreferrer">
+                    <a href="https://wa.me/{{ whatsapp }}"
+                        target="_blank"
+                        rel="noopener noreferrer">
                         Fale pelo WhatsApp
                     </a>
                     {% endif %}
@@ -288,11 +310,15 @@
     </div>
 
     <!-- MODAL DE PERSONALIZAÇÃO -->
-    <div class="modal-opcoes" id="modal-opcoes" aria-hidden="true" hidden>
+    <div class="modal-opcoes" id="modal-opcoes"
+        aria-hidden="true" hidden>
 
         <div class="modal-opcoes-fundo" data-fechar-modal></div>
 
-        <section class="modal-opcoes-conteudo" role="dialog" aria-modal="true" aria-labelledby="modal-opcoes-titulo">
+        <section class="modal-opcoes-conteudo"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-opcoes-titulo">
 
             <header class="modal-opcoes-topo">
                 <div>
@@ -305,7 +331,10 @@
                     </h2>
                 </div>
 
-                <button type="button" class="modal-opcoes-fechar" data-fechar-modal aria-label="Fechar">
+                <button type="button"
+                    class="modal-opcoes-fechar"
+                    data-fechar-modal
+                    aria-label="Fechar">
                     ×
                 </button>
             </header>
@@ -315,7 +344,10 @@
 
                 <div id="modal-grupos-opcoes"></div>
 
-                <p id="modal-opcoes-erro" class="modal-opcoes-erro" role="alert" hidden></p>
+                <p id="modal-opcoes-erro"
+                    class="modal-opcoes-erro"
+                    role="alert"
+                    hidden></p>
             </div>
 
             <footer class="modal-opcoes-rodape">
@@ -324,7 +356,9 @@
                     <strong id="modal-preco-total">R$ 0,00</strong>
                 </div>
 
-                <button type="button" id="modal-confirmar-opcoes" class="modal-opcoes-confirmar">
+                <button type="button"
+                    id="modal-confirmar-opcoes"
+                    class="modal-opcoes-confirmar">
                     Adicionar ao carrinho
                 </button>
             </footer>
@@ -336,7 +370,9 @@
     {% if whatsapp_ativo and whatsapp %}
     <a class="whatsapp-flutuante"
         href="https://wa.me/{{ whatsapp }}?text=Ol%C3%A1%2C%20gostaria%20de%20tirar%20uma%20d%C3%BAvida."
-        target="_blank" rel="noopener noreferrer" aria-label="Conversar com a loja pelo WhatsApp"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Conversar com a loja pelo WhatsApp"
         title="Fale conosco pelo WhatsApp">
 
         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -359,80 +395,175 @@
 
             if (!painel || !abrir || !contador || !lista) return;
 
+            let idsValidos = null;
+            let validando = false;
+
             function ler() {
                 try {
-                    return JSON.parse(localStorage.getItem(key) || '[]');
+                    const dados = JSON.parse(
+                        localStorage.getItem(key) || '[]'
+                    );
+
+                    return Array.isArray(dados) ? dados : [];
+
                 } catch (e) {
                     return [];
                 }
             }
 
             function salvar(items) {
-                localStorage.setItem(key, JSON.stringify(items));
+                localStorage.setItem(
+                    key,
+                    JSON.stringify(items)
+                );
+
                 atualizar();
             }
 
             function atualizar() {
-                const items = ler();
+                let items = ler();
+
+                // Só filtra quando a API já confirmou os IDs do banco.
+                if (idsValidos !== null) {
+                    items = items.filter(item =>
+                        item &&
+                        item.id !== undefined &&
+                        idsValidos.has(String(item.id))
+                    );
+
+                    localStorage.setItem(
+                        key,
+                        JSON.stringify(items)
+                    );
+                }
 
                 contador.textContent = items.length;
 
-                document.querySelectorAll('.favorito-produto').forEach(b => {
+                document.querySelectorAll('.favorito-produto').forEach(botao => {
                     const ativo = items.some(
-                        x => String(x.id) === String(b.dataset.id)
+                        item => String(item.id) === String(botao.dataset.id)
                     );
 
-                    b.classList.toggle('favoritado', ativo);
-                    b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
-                    b.setAttribute(
+                    botao.classList.toggle('favoritado', ativo);
+
+                    botao.setAttribute(
+                        'aria-pressed',
+                        ativo ? 'true' : 'false'
+                    );
+
+                    botao.setAttribute(
                         'aria-label',
                         ativo ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
                     );
                 });
 
+                lista.innerHTML = '';
+
                 if (!items.length) {
-                    lista.innerHTML = '<p>Você ainda não salvou produtos.</p>';
+                    lista.innerHTML =
+                        '<p>Você ainda não salvou produtos.</p>';
+
                     return;
                 }
 
-                lista.innerHTML = '';
-
                 items.forEach(item => {
                     const a = document.createElement('a');
-                    a.href = item.url;
-                    a.textContent = item.nome;
+
+                    a.href = item.url || '#';
+                    a.textContent = item.nome || 'Produto';
 
                     const linha = document.createElement('div');
                     linha.className = 'favorito-item';
-                    linha.appendChild(a);
 
+                    linha.appendChild(a);
                     lista.appendChild(linha);
                 });
             }
 
-            document.querySelectorAll('.favorito-produto').forEach(b => {
-                b.addEventListener('click', () => {
-                    const items = ler();
+            // Consulta os produtos válidos diretamente no banco.
+            async function validarFavoritos() {
+                if (validando) return;
 
-                    const idx = items.findIndex(
-                        x => String(x.id) === String(b.dataset.id)
+                validando = true;
+
+                try {
+                    const resposta = await fetch(
+                        "{{ url_for('produtos_favoritos_validos') }}",
+                        {
+                            method: 'GET',
+                            cache: 'no-store',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        }
                     );
 
-                    if (idx >= 0) {
-                        items.splice(idx, 1);
-                    } else {
-                        items.push({
-                            id: b.dataset.id,
-                            nome: b.dataset.nome,
-                            url: b.dataset.url
-                        });
+                    if (!resposta.ok) {
+                        throw new Error(
+                            'Não foi possível verificar os favoritos.'
+                        );
                     }
 
-                    salvar(items);
-                });
+                    const dados = await resposta.json();
+
+                    if (!dados || !Array.isArray(dados.ids)) {
+                        throw new Error(
+                            'Resposta inválida do servidor.'
+                        );
+                    }
+
+                    idsValidos = new Set(
+                        dados.ids.map(id => String(id))
+                    );
+
+                    atualizar();
+
+                } catch (erro) {
+                    console.error(
+                        'Erro ao validar favoritos:',
+                        erro
+                    );
+
+                    // Em caso de falha, mantém os favoritos existentes.
+                    atualizar();
+
+                } finally {
+                    validando = false;
+                }
+            }
+
+            // Adicionar ou remover favorito.
+            document.addEventListener('click', function (evento) {
+                const botao = evento.target.closest('.favorito-produto');
+
+                if (!botao) return;
+
+                const id = botao.dataset.id;
+
+                if (!id) return;
+
+                const items = ler();
+
+                const idx = items.findIndex(
+                    item => String(item.id) === String(id)
+                );
+
+                if (idx >= 0) {
+                    items.splice(idx, 1);
+
+                } else {
+                    items.push({
+                        id: id,
+                        nome: botao.dataset.nome || 'Produto',
+                        url: botao.dataset.url || '#'
+                    });
+                }
+
+                salvar(items);
             });
 
-            abrir.addEventListener('click', () => {
+            // Abrir painel.
+            abrir.addEventListener('click', function () {
                 painel.hidden = !painel.hidden;
 
                 abrir.setAttribute(
@@ -441,12 +572,28 @@
                 );
             });
 
-            fechar?.addEventListener('click', () => {
+            // Fechar painel.
+            fechar?.addEventListener('click', function () {
                 painel.hidden = true;
-                abrir.setAttribute('aria-expanded', 'false');
+
+                abrir.setAttribute(
+                    'aria-expanded',
+                    'false'
+                );
             });
 
+            // Sincronizar alterações feitas em outra aba.
+            window.addEventListener('storage', function (evento) {
+                if (evento.key === key || evento.key === null) {
+                    atualizar();
+                    validarFavoritos();
+                }
+            });
+
+            // Exibe os dados locais e depois valida no servidor.
             atualizar();
+            validarFavoritos();
+
         })();
     </script>
 
@@ -478,10 +625,7 @@
                 });
             }
 
-            // =====================================================
             // AVISOS NA PÁGINA
-            // =====================================================
-
             function mostrarAvisoPagina(mensagem, categoria = 'erro') {
                 const principal = document.querySelector('.conteudo-principal');
 
@@ -509,10 +653,7 @@
                 });
             }
 
-            // =====================================================
             // ABRIR E FECHAR MODAL
-            // =====================================================
-
             function abrirModal() {
                 formularioAnterior = document.activeElement;
 
@@ -556,10 +697,7 @@
                 }
             });
 
-            // =====================================================
             // ERROS
-            // =====================================================
-
             function mostrarErro(mensagem) {
                 mensagemErro.textContent = mensagem;
                 mensagemErro.hidden = false;
@@ -570,10 +708,7 @@
                 mensagemErro.hidden = true;
             }
 
-            // =====================================================
             // CALCULAR PREÇO
-            // =====================================================
-
             function calcularTotal() {
                 let totalUnitario = precoBase;
 
@@ -590,10 +725,7 @@
                 precoTotal.textContent = formatarPreco(total);
             }
 
-            // =====================================================
             // MONTAR OPÇÕES
-            // =====================================================
-
             function montarGrupos(grupos) {
                 gruposContainer.innerHTML = '';
 
@@ -682,10 +814,7 @@
                 calcularTotal();
             }
 
-            // =====================================================
             // VALIDAR GRUPOS OBRIGATÓRIOS
-            // =====================================================
-
             function validarGrupos() {
                 if (!dadosProduto || !Array.isArray(dadosProduto.grupos)) {
                     mostrarErro('Não foi possível carregar as opções.');
@@ -711,10 +840,7 @@
                 return true;
             }
 
-            // =====================================================
             // ATUALIZAR CONTADOR DO CARRINHO
-            // =====================================================
-
             function atualizarCarrinho(quantidade) {
                 if (!botaoCarrinho) return;
 
@@ -734,10 +860,7 @@
                 }
             }
 
-            // =====================================================
             // ENVIAR PARA O CARRINHO
-            // =====================================================
-
             async function enviarCarrinho(formulario, comOpcoes = false) {
                 if (enviando) return;
 
@@ -751,7 +874,6 @@
                 try {
                     const dados = new FormData(formulario);
 
-                    // Adiciona somente as opções selecionadas.
                     if (comOpcoes) {
                         gruposContainer.querySelectorAll('input:checked').forEach(input => {
                             dados.append(input.name, input.value);
@@ -786,7 +908,6 @@
 
                     atualizarCarrinho(resultado.quantidade_carrinho);
 
-                    // Fecha o modal depois do sucesso.
                     if (comOpcoes) {
                         modal.hidden = true;
                         modal.setAttribute('aria-hidden', 'true');
@@ -820,10 +941,7 @@
                 }
             }
 
-            // =====================================================
             // INTERCEPTAR FORMULÁRIOS DOS CARDS
-            // =====================================================
-
             document.addEventListener('submit', async function (evento) {
                 const formulario = evento.target.closest(
                     '.form-adicionar-carrinho[data-ajax-carrinho="true"]'
@@ -898,13 +1016,11 @@
 
                     dadosProduto = resultado;
 
-                    // Produto sem opções: adiciona diretamente.
                     if (!resultado.grupos || resultado.grupos.length === 0) {
                         await enviarCarrinho(formulario, false);
                         return;
                     }
 
-                    // Verifica grupo obrigatório sem opções disponíveis.
                     const grupoSemOpcoes = resultado.grupos.find(grupo =>
                         grupo.obrigatorio &&
                         (!Array.isArray(grupo.opcoes) || grupo.opcoes.length === 0)
@@ -933,10 +1049,7 @@
                 }
             });
 
-            // =====================================================
             // CONFIRMAR OPÇÕES
-            // =====================================================
-
             botaoConfirmar.addEventListener('click', async function () {
                 if (!formularioAtual || !dadosProduto || enviando) {
                     return;
@@ -954,7 +1067,5 @@
         })();
     </script>
 
-
 </body>
-
 </html>
