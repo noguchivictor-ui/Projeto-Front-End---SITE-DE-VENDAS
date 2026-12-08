@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Cadastrar Produto{% endblock %}
@@ -19,28 +20,32 @@
             <!-- NOME -->
             <div class="campo">
                 <label for="nome_produto">Nome do produto</label>
-                <input type="text" id="nome_produto" name="nome_produto" placeholder="Digite o nome do produto"
+                <input type="text" id="nome_produto" name="nome_produto"
+                    placeholder="Digite o nome do produto"
                     value="{{ request.form.get('nome_produto', '') }}" required>
             </div>
 
             <!-- DESCRIÇÃO -->
             <div class="campo">
                 <label for="descricao">Descrição</label>
-                <textarea id="descricao" name="descricao" placeholder="Descreva o produto"
+                <textarea id="descricao" name="descricao"
+                    placeholder="Descreva o produto"
                     rows="4">{{ request.form.get('descricao', '') }}</textarea>
             </div>
 
             <!-- PREÇO -->
             <div class="campo">
                 <label for="preco">Preço (R$)</label>
-                <input type="number" id="preco" name="preco" placeholder="Ex.: 12.00" step="0.01" min="0"
+                <input type="number" id="preco" name="preco"
+                    placeholder="Ex.: 12.00" step="0.01" min="0"
                     value="{{ request.form.get('preco', '') }}" required>
             </div>
 
             <!-- ESTOQUE -->
             <div class="campo">
                 <label for="estoque">Quantidade em estoque</label>
-                <input type="number" id="estoque" name="estoque" placeholder="Digite a quantidade disponível" min="0"
+                <input type="number" id="estoque" name="estoque"
+                    placeholder="Digite a quantidade disponível" min="0"
                     value="{{ request.form.get('estoque', '') }}" required>
             </div>
 
@@ -52,15 +57,14 @@
                     <option value="">Sem categoria</option>
 
                     {% for categoria in categorias %}
-                    <option value="{{ categoria['id_categoria'] }}" {% if request.form.get('categoria_id', ''
-                        )==(categoria['id_categoria'] | string) %}selected{% endif %}>
+                    <option value="{{ categoria['id_categoria'] }}"
+                        {% if request.form.get('categoria_id', '') == (categoria['id_categoria'] | string) %}selected{% endif %}>
                         {{ categoria['nome_categoria'] }}
                     </option>
                     {% endfor %}
 
                 </select>
             </div>
-
 
             <!-- POSSUI OPÇÕES? -->
             <section class="configurar-opcoes">
@@ -76,7 +80,6 @@
                     </select>
                 </div>
 
-
                 <!-- ÁREA DE OPÇÕES -->
                 <div id="area-opcoes" hidden>
 
@@ -84,7 +87,6 @@
 
                         <div class="builder-opcoes-titulo">
                             <h3>Opções do produto</h3>
-
                             <p>
                                 Crie grupos como Recheios, Coberturas,
                                 Toppings e Adicionais.
@@ -93,9 +95,11 @@
 
                         <div id="grupos-opcoes"></div>
 
-                        <input type="hidden" name="opcoes_json" id="opcoes-json" value="[]">
+                        <input type="hidden" name="opcoes_json"
+                            id="opcoes-json" value="[]">
 
-                        <button type="button" class="btn btn-secondary" id="adicionar-grupo">
+                        <button type="button" class="btn btn-secondary"
+                            id="adicionar-grupo">
                             + Adicionar grupo
                         </button>
 
@@ -105,33 +109,31 @@
 
             </section>
 
-
             <br>
-
 
             <!-- FOTOS DO PRODUTO -->
             <div class="campo-formulario">
 
                 <label for="imagens">Fotos do produto</label>
 
-                <input type="file" id="imagens" name="imagens" accept=".jpg,.jpeg,.png,.webp" multiple>
+                <input type="file" id="imagens" name="imagens"
+                    accept=".jpg,.jpeg,.png,.webp" multiple>
 
-                <input type="hidden" name="imagem_principal_indice" id="imagem-principal-indice" value="0">
+                <input type="hidden" name="imagem_principal_indice"
+                    id="imagem-principal-indice" value="0">
 
                 <small>
                     Selecione várias fotos. Clique na miniatura que deseja usar
                     como foto principal.
                 </small>
 
-                <div id="previa-imagens-produto" class="previa-imagens-produto">
-                </div>
+                <div id="previa-imagens-produto" class="previa-imagens-produto"></div>
 
                 <p id="texto-imagem-principal">
                     A primeira foto será a principal.
                 </p>
 
             </div>
-
 
             <!-- BOTÕES -->
             <div class="botoes-formulario">
@@ -151,90 +153,82 @@
     </div>
 </div>
 
-
 <!-- JAVASCRIPT DAS OPÇÕES -->
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function () {
 
-        const root = document.getElementById('grupos-opcoes');
-        const hidden = document.getElementById('opcoes-json');
-        const add = document.getElementById('adicionar-grupo');
-        const form = document.querySelector('.formulario-produto');
+    const root = document.getElementById('grupos-opcoes');
+    const hidden = document.getElementById('opcoes-json');
+    const add = document.getElementById('adicionar-grupo');
+    const form = document.querySelector('.formulario-produto');
 
-        const temOpcoes = document.getElementById('tem-opcoes');
-        const areaOpcoes = document.getElementById('area-opcoes');
+    const temOpcoes = document.getElementById('tem-opcoes');
+    const areaOpcoes = document.getElementById('area-opcoes');
 
-        if (!root || !hidden || !add || !form || !temOpcoes || !areaOpcoes) {
-            return;
+    if (!root || !hidden || !add || !form || !temOpcoes || !areaOpcoes) {
+        return;
+    }
+
+    // MOSTRAR OU ESCONDER ÁREA DE OPÇÕES
+    function atualizarAreaOpcoes() {
+
+        const mostrar = temOpcoes.value === 'sim';
+
+        areaOpcoes.hidden = !mostrar;
+
+        if (!mostrar) {
+            root.innerHTML = '';
+            hidden.value = '[]';
         }
+    }
 
+    temOpcoes.addEventListener('change', atualizarAreaOpcoes);
+    atualizarAreaOpcoes();
 
-        // MOSTRAR OU ESCONDER ÁREA DE OPÇÕES
-        function atualizarAreaOpcoes() {
+    // CRIAR OPÇÃO
+    function criarOpcao(container) {
 
-            const mostrar = temOpcoes.value === 'sim';
+        const row = document.createElement('div');
+        row.className = 'builder-opcao';
 
-            areaOpcoes.hidden = !mostrar;
+        const nome = document.createElement('input');
+        nome.type = 'text';
+        nome.placeholder = 'Nome da opção';
+        nome.className = 'opcao-nome';
+        nome.maxLength = 80;
 
-            if (!mostrar) {
-                root.innerHTML = '';
-                hidden.value = '[]';
-            }
-        }
+        const preco = document.createElement('input');
+        preco.type = 'number';
+        preco.min = '0';
+        preco.step = '0.01';
+        preco.value = '0.00';
+        preco.placeholder = 'Preço (R$)';
+        preco.className = 'opcao-preco';
+        preco.setAttribute('aria-label', 'Preço adicional (R$)');
 
-        temOpcoes.addEventListener('change', atualizarAreaOpcoes);
+        const remover = document.createElement('button');
+        remover.type = 'button';
+        remover.className = 'btn btn-secondary';
+        remover.textContent = 'Remover';
 
-        atualizarAreaOpcoes();
+        remover.addEventListener('click', function () {
+            row.remove();
+        });
 
+        row.appendChild(nome);
+        row.appendChild(preco);
+        row.appendChild(remover);
 
-        // CRIAR OPÇÃO
-        function criarOpcao(container) {
+        container.appendChild(row);
+    }
 
-            const row = document.createElement('div');
-            row.className = 'builder-opcao';
+    // CRIAR GRUPO
+    function criarGrupo() {
 
-            // Nome
-            const nome = document.createElement('input');
-            nome.type = 'text';
-            nome.placeholder = 'Nome da opção';
-            nome.className = 'opcao-nome';
-            nome.maxLength = 80;
+        const box = document.createElement('section');
+        box.className = 'builder-grupo';
 
-            // Preço
-            const preco = document.createElement('input');
-            preco.type = 'number';
-            preco.min = '0';
-            preco.step = '0.01';
-            preco.value = '0.00';
-            preco.placeholder = 'Preço (R$)';
-            preco.className = 'opcao-preco';
-            preco.setAttribute('aria-label', 'Preço adicional (R$)');
-
-            // Remover
-            const remover = document.createElement('button');
-            remover.type = 'button';
-            remover.className = 'btn btn-secondary';
-            remover.textContent = 'Remover';
-
-            remover.addEventListener('click', function () {
-                row.remove();
-            });
-
-            row.appendChild(nome);
-            row.appendChild(preco);
-            row.appendChild(remover);
-
-            container.appendChild(row);
-        }
-
-
-        // CRIAR GRUPO
-        function criarGrupo() {
-
-            const box = document.createElement('section');
-            box.className = 'builder-grupo';
-
-            box.innerHTML = `
+        box.innerHTML = `
             <div class="builder-cabecalho">
 
                 <input
@@ -252,6 +246,10 @@
                     <option value="unica">
                         Permitir apenas uma opção
                     </option>
+
+                    <option value="limite">
+                        Permitir várias opções com limite
+                    </option>
                 </select>
 
                 <label>
@@ -268,6 +266,20 @@
 
             </div>
 
+            <div class="grupo-limite-container" hidden>
+                <label>
+                    Quantidade máxima de escolhas
+                    <input
+                        type="number"
+                        class="grupo-quantidade-maxima"
+                        min="1"
+                        step="1"
+                        value="3"
+                        disabled
+                    >
+                </label>
+            </div>
+
             <div class="builder-opcoes-lista"></div>
 
             <button
@@ -278,53 +290,70 @@
             </button>
         `;
 
+        const tipo = box.querySelector('.grupo-tipo');
+        const limiteContainer = box.querySelector('.grupo-limite-container');
+        const quantidadeMaxima = box.querySelector('.grupo-quantidade-maxima');
 
-            // REMOVER GRUPO
-            box.querySelector('.remover-grupo')
-                .addEventListener('click', function () {
-                    box.remove();
-                });
+        // MOSTRAR OU ESCONDER LIMITE
+        function atualizarLimite() {
 
+            const usarLimite = tipo.value === 'limite';
 
-            // ADICIONAR OPÇÃO
-            box.querySelector('.adicionar-opcao')
-                .addEventListener('click', function () {
-
-                    const lista = box.querySelector('.builder-opcoes-lista');
-
-                    criarOpcao(lista);
-                });
-
-
-            root.appendChild(box);
-
-
-            // PRIMEIRA OPÇÃO AUTOMÁTICA
-            criarOpcao(box.querySelector('.builder-opcoes-lista'));
+            limiteContainer.hidden = !usarLimite;
+            quantidadeMaxima.disabled = !usarLimite;
+            quantidadeMaxima.required = usarLimite;
         }
 
+        tipo.addEventListener('change', atualizarLimite);
+        atualizarLimite();
 
-        // ADICIONAR GRUPO
-        add.addEventListener('click', function () {
+        // REMOVER GRUPO
+        box.querySelector('.remover-grupo')
+            .addEventListener('click', function () {
+                box.remove();
+            });
 
-            criarGrupo();
+        // ADICIONAR OPÇÃO
+        box.querySelector('.adicionar-opcao')
+            .addEventListener('click', function () {
+                criarOpcao(box.querySelector('.builder-opcoes-lista'));
+            });
 
-        });
+        root.appendChild(box);
 
+        // PRIMEIRA OPÇÃO AUTOMÁTICA
+        criarOpcao(box.querySelector('.builder-opcoes-lista'));
+    }
 
-        // ENVIAR OPÇÕES PARA PYTHON
-        form.addEventListener('submit', function () {
+    // ADICIONAR GRUPO
+    add.addEventListener('click', criarGrupo);
 
-            if (temOpcoes.value !== 'sim') {
-                hidden.value = '[]';
-                return;
-            }
+    // ENVIAR OPÇÕES PARA PYTHON
+    form.addEventListener('submit', function () {
 
-            const dados = [...root.querySelectorAll('.builder-grupo')].map(g => ({
+        if (temOpcoes.value !== 'sim') {
+            hidden.value = '[]';
+            return;
+        }
+
+        const grupos = [...root.querySelectorAll('.builder-grupo')];
+
+        const dados = grupos.map(g => {
+
+            const tipo = g.querySelector('.grupo-tipo').value;
+            const quantidadeInput = g.querySelector('.grupo-quantidade-maxima');
+
+            const quantidadeMaxima = tipo === 'limite'
+                ? Number(quantidadeInput.value)
+                : null;
+
+            return {
 
                 nome: g.querySelector('.grupo-nome').value.trim(),
 
-                tipo: g.querySelector('.grupo-tipo').value,
+                tipo: tipo,
+
+                quantidade_maxima: quantidadeMaxima,
 
                 obrigatorio: g.querySelector('.grupo-obrigatorio').checked,
 
@@ -336,14 +365,18 @@
 
                 }))
 
-            }));
-
-            hidden.value = JSON.stringify(dados);
+            };
 
         });
 
+        hidden.value = JSON.stringify(dados);
+
     });
+
+});
 </script>
+
+<!-- JAVASCRIPT DAS IMAGENS -->
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -406,7 +439,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     });
 
                 item.classList.add('principal-selecionada');
-
                 item.querySelector('span').textContent = 'Foto principal';
 
                 textoPrincipal.textContent =

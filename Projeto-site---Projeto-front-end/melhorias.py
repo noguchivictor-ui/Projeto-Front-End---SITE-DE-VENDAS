@@ -56,7 +56,23 @@ def init_db():
         ON DELETE CASCADE
 );
     ''')
-    c.commit(); c.close()
+
+    # Adicionar limite de quantidade aos grupos existentes
+    colunas = {
+        coluna["name"]
+        for coluna in c.execute(
+            "PRAGMA table_info(grupos_opcoes)"
+        ).fetchall()
+    }
+
+    if "quantidade_maxima" not in colunas:
+        c.execute("""
+            ALTER TABLE grupos_opcoes
+            ADD COLUMN quantidade_maxima INTEGER
+        """)
+
+    c.commit()
+    c.close()
 
 @bp.post('/admin/produtos/<int:produto_id>/destaque')
 def destaque_toggle(produto_id):
@@ -84,35 +100,111 @@ def grupo_status(grupo_id):
 
 
 
+
 def criar_grupos_opcoes(produto_id, grupos_json):
     """Cria grupos e opções enviados junto ao cadastro do produto."""
-    import json
-    try: grupos=json.loads(grupos_json or '[]')
-    except (TypeError,ValueError): raise ValueError('As opções do produto estão em formato inválido.')
-    if not isinstance(grupos,list) or len(grupos)>30: raise ValueError('Cadastre no máximo 30 grupos por produto.')
-    c=db()
+
+    try:
+        grupos = json.loads(grupos_json or '[]')
+    except (TypeError, ValueError):
+        raise ValueError('As opções do produto estão em formato inválido.')
+
+    if not isinstance(grupos, list) or len(grupos) > 30:
+        raise ValueError('Cadastre no máximo 30 grupos por produto.')
+
+    c = db()
+
     try:
         for grupo in grupos:
-            if not isinstance(grupo, dict): raise ValueError('Um grupo de opções está inválido.')
-            nome=str(grupo.get('nome','')).strip()
-            tipo=grupo.get('tipo','multipla')
-            obrigatorio=1 if grupo.get('obrigatorio') else 0
-            if not nome or tipo not in ('unica','multipla'): raise ValueError('Confira o nome e o tipo de cada grupo de opções.')
-            cur=c.execute('INSERT INTO grupos_opcoes(produto_id,nome,tipo,obrigatorio,ativo) VALUES(?,?,?,?,1)',(produto_id,nome,tipo,obrigatorio))
-            grupo_id=cur.lastrowid
-            opcoes=grupo.get('opcoes',[])
-            if not isinstance(opcoes,list) or len(opcoes)>100: raise ValueError('Cada grupo pode ter até 100 opções.')
+            if not isinstance(grupo, dict):
+                raise ValueError('Um grupo de opções está inválido.')
+
+            nome = str(grupo.get('nome', '')).strip()
+            tipo = grupo.get('tipo', 'multipla')
+            obrigatorio = 1 if grupo.get('obrigatorio') else 0
+
+            quantidade_maxima = None
+
+            if tipo == 'limite':
+                try:
+                    quantidade_maxima = int(
+                        grupo.get('quantidade_maxima')
+                    )
+                    if quantidade_maxima < 1:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        'Informe uma quantidade máxima válida.'
+                    )
+
+            if not nome or tipo not in ('unica', 'multipla', 'limite'):
+                raise ValueError(
+                    'Confira o nome e o tipo de cada grupo de opções.'
+                )
+
+            cur = c.execute("""
+                INSERT INTO grupos_opcoes (
+                    produto_id,
+                    nome,
+                    tipo,
+                    quantidade_maxima,
+                    obrigatorio,
+                    ativo
+                )
+                VALUES (?, ?, ?, ?, ?, 1)
+            """, (
+                produto_id,
+                nome,
+                tipo,
+                quantidade_maxima,
+                obrigatorio
+            ))
+
+            grupo_id = cur.lastrowid
+            opcoes = grupo.get('opcoes', [])
+
+            if not isinstance(opcoes, list) or len(opcoes) > 100:
+                raise ValueError(
+                    'Cada grupo pode ter até 100 opções.'
+                )
+
             for opcao in opcoes:
-                if not isinstance(opcao, dict): raise ValueError('Uma opção está inválida.')
-                nome_op=str(opcao.get('nome','')).strip()
-                try: preco=float(opcao.get('preco',0))
-                except (TypeError,ValueError): raise ValueError('Preço adicional inválido.')
-                if not nome_op or preco<0 or not math.isfinite(preco): raise ValueError('Confira o nome e o preço das opções.')
-                c.execute('INSERT INTO opcoes_produto(grupo_id,nome,preco,ativo) VALUES(?,?,?,1)',(grupo_id,nome_op,round(preco,2)))
+                if not isinstance(opcao, dict):
+                    raise ValueError('Uma opção está inválida.')
+
+                nome_op = str(opcao.get('nome', '')).strip()
+
+                try:
+                    preco = float(opcao.get('preco', 0))
+                except (TypeError, ValueError):
+                    raise ValueError('Preço adicional inválido.')
+
+                if not nome_op or preco < 0 or not math.isfinite(preco):
+                    raise ValueError(
+                        'Confira o nome e o preço das opções.'
+                    )
+
+                c.execute("""
+                    INSERT INTO opcoes_produto (
+                        grupo_id, nome, preco, ativo
+                    )
+                    VALUES (?, ?, ?, 1)
+                """, (
+                    grupo_id,
+                    nome_op,
+                    round(preco, 2)
+                ))
+
         c.commit()
+
     except Exception:
-        c.rollback(); raise
-    finally: c.close()
+        c.rollback()
+        raise
+
+    finally:
+        c.close()
+
+
 
 
 def obter_opcoes_selecionadas(produto_id, ids_selecionados):
@@ -140,7 +232,6 @@ def obter_opcoes_selecionadas(produto_id, ids_selecionados):
     c = db()
 
     try:
-        # Busca grupos ativos do produto
         grupos = c.execute(
             """
             SELECT *
@@ -153,7 +244,6 @@ def obter_opcoes_selecionadas(produto_id, ids_selecionados):
 
         selecionadas = []
 
-        # Busca opções selecionadas
         if ids:
             marks = ",".join("?" for _ in ids)
 
@@ -185,7 +275,6 @@ def obter_opcoes_selecionadas(produto_id, ids_selecionados):
                     "Uma opção selecionada não está mais disponível."
                 )
 
-        # Organiza as opções por grupo
         por_grupo = {}
 
         for opcao in selecionadas:
@@ -196,7 +285,6 @@ def obter_opcoes_selecionadas(produto_id, ids_selecionados):
                 []
             ).append(opcao)
 
-        # Valida cada grupo
         for grupo in grupos:
 
             escolhidas = por_grupo.get(
@@ -204,17 +292,43 @@ def obter_opcoes_selecionadas(produto_id, ids_selecionados):
                 []
             )
 
-            # Grupos obrigatórios precisam de pelo menos uma opção
+            tipo = grupo["tipo"]
+
+            if tipo not in ("unica", "multipla", "limite"):
+                raise ValueError(
+                    f'Tipo de seleção inválido em {grupo["nome"]}.'
+                )
+
             if grupo["obrigatorio"] and not escolhidas:
                 raise ValueError(
                     f'Selecione uma opção em {grupo["nome"]}.'
                 )
 
-            # Grupos de escolha única aceitam somente uma opção
-            if grupo["tipo"] == "unica" and len(escolhidas) > 1:
+            if tipo == "unica" and len(escolhidas) > 1:
                 raise ValueError(
                     f'Escolha apenas uma opção em {grupo["nome"]}.'
                 )
+
+            if tipo == "limite":
+
+                try:
+                    quantidade_maxima = int(
+                        grupo["quantidade_maxima"]
+                    )
+
+                    if quantidade_maxima < 1:
+                        raise ValueError
+
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        f'Limite de opções inválido em {grupo["nome"]}.'
+                    )
+
+                if len(escolhidas) > quantidade_maxima:
+                    raise ValueError(
+                        f'Você pode selecionar no máximo '
+                        f'{quantidade_maxima} opções em {grupo["nome"]}.'
+                    )
 
         return [
             dict(opcao)
@@ -688,11 +802,55 @@ def opcoes(produto_id):
     if r:return r
     c=db(); p=c.execute('SELECT * FROM produtos WHERE id_produto=?',(produto_id,)).fetchone()
     if not p: c.close(); flash('Produto não encontrado.','erro'); return redirect(url_for('admin_produtos'))
-    if request.method=='POST':
-        nome=request.form.get('nome','').strip(); tipo=request.form.get('tipo','multipla')
-        if not nome or tipo not in ('unica','multipla'): flash('Informe nome e tipo válidos.','erro')
-        else: c.execute('INSERT INTO grupos_opcoes(produto_id,nome,tipo,obrigatorio) VALUES(?,?,?,?)',(produto_id,nome,tipo,1 if request.form.get('obrigatorio') else 0)); c.commit(); flash('Grupo criado. Agora adicione as opções.','success')
-        c.close(); return redirect(url_for('melhorias.opcoes',produto_id=produto_id))
+    if request.method == 'POST':
+        nome = request.form.get('nome', '').strip()
+        tipo = request.form.get('tipo', 'multipla')
+
+        quantidade_maxima = None
+
+        if tipo == 'limite':
+            try:
+                quantidade_maxima = int(
+                    request.form.get('quantidade_maxima', '')
+                )
+                if quantidade_maxima < 1:
+                    raise ValueError
+            except (TypeError, ValueError):
+                flash('Informe uma quantidade máxima válida.', 'erro')
+                c.close()
+                return redirect(url_for(
+                    'melhorias.opcoes',
+                    produto_id=produto_id
+                ))
+
+        if not nome or tipo not in ('unica', 'multipla', 'limite'):
+            flash('Informe nome e tipo válidos.', 'erro')
+        else:
+            c.execute("""
+                INSERT INTO grupos_opcoes (
+                    produto_id,
+                    nome,
+                    tipo,
+                    quantidade_maxima,
+                    obrigatorio
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                produto_id,
+                nome,
+                tipo,
+                quantidade_maxima,
+                1 if request.form.get('obrigatorio') else 0
+            ))
+
+            c.commit()
+            flash('Grupo criado. Agora adicione as opções.', 'success')
+
+        c.close()
+        return redirect(url_for(
+            'melhorias.opcoes',
+            produto_id=produto_id
+        ))
     grupos=c.execute('SELECT * FROM grupos_opcoes WHERE produto_id=? ORDER BY id',(produto_id,)).fetchall()
     dados=[]
     for g in grupos: dados.append((g,c.execute('SELECT * FROM opcoes_produto WHERE grupo_id=? ORDER BY id',(g['id'],)).fetchall()))
@@ -1624,18 +1782,26 @@ def frete_modalidade():
         frete_ativo=cfg.get('frete_ativo', '0')
     )
 
+
 def listar_grupos_opcoes(produto_id):
-    """
-    Retorna os grupos e opções cadastrados para um produto.
-    """
+    """Retorna grupos e opções, incluindo o limite máximo."""
+
     conn = db()
 
     try:
         grupos = conn.execute(
             """
-            SELECT id, produto_id, nome, tipo, obrigatorio, ativo
+            SELECT
+                id,
+                produto_id,
+                nome,
+                tipo,
+                obrigatorio,
+                quantidade_maxima,
+                ativo
             FROM grupos_opcoes
             WHERE produto_id = ?
+              AND ativo = 1
             ORDER BY id
             """,
             (produto_id,)
@@ -1649,6 +1815,7 @@ def listar_grupos_opcoes(produto_id):
                 SELECT id, grupo_id, nome, preco, ativo
                 FROM opcoes_produto
                 WHERE grupo_id = ?
+                  AND ativo = 1
                 ORDER BY id
                 """,
                 (grupo["id"],)
@@ -1659,6 +1826,7 @@ def listar_grupos_opcoes(produto_id):
                 "nome": grupo["nome"],
                 "tipo": grupo["tipo"],
                 "obrigatorio": bool(grupo["obrigatorio"]),
+                "quantidade_maxima": grupo["quantidade_maxima"] or 0,
                 "ativo": grupo["ativo"],
                 "opcoes": [
                     {
@@ -1677,82 +1845,42 @@ def listar_grupos_opcoes(produto_id):
         conn.close()
 
 
+
 def substituir_grupos_opcoes(produto_id, grupos_json):
     """
     Substitui os grupos e opções de um produto.
     Valida os dados antes de alterar o banco.
     """
-    try:
-        grupos = json.loads(grupos_json or "[]")
-    except (TypeError, json.JSONDecodeError):
-        raise ValueError("Os dados das opções são inválidos.")
+    validar_grupos_opcoes(grupos_json)
 
-    if not isinstance(grupos, list):
-        raise ValueError("A lista de grupos é inválida.")
-
-    if len(grupos) > 30:
-        raise ValueError("O produto pode ter no máximo 30 grupos.")
+    grupos = json.loads(grupos_json or "[]")
 
     dados_validos = []
 
     for grupo in grupos:
-        if not isinstance(grupo, dict):
-            raise ValueError("Um dos grupos está inválido.")
-
         nome_grupo = str(grupo.get("nome", "")).strip()
         tipo = grupo.get("tipo")
         obrigatorio = bool(grupo.get("obrigatorio", False))
-        opcoes = grupo.get("opcoes", [])
 
-        if not nome_grupo:
-            raise ValueError("Preencha o nome de todos os grupos.")
+        quantidade_maxima = None
 
-        if tipo not in ("unica", "multipla"):
-            raise ValueError("Tipo de seleção inválido.")
-
-        if not isinstance(opcoes, list) or not opcoes:
-            raise ValueError(
-                f"O grupo '{nome_grupo}' precisa ter pelo menos uma opção."
-            )
-
-        if len(opcoes) > 100:
-            raise ValueError(
-                f"O grupo '{nome_grupo}' pode ter no máximo 100 opções."
+        if tipo == "limite":
+            quantidade_maxima = int(
+                grupo.get("quantidade_maxima")
             )
 
         opcoes_validas = []
 
-        for opcao in opcoes:
-            if not isinstance(opcao, dict):
-                raise ValueError("Uma das opções está inválida.")
-
-            nome_opcao = str(opcao.get("nome", "")).strip()
-
-            if not nome_opcao:
-                raise ValueError(
-                    f"Preencha o nome das opções do grupo '{nome_grupo}'."
-                )
-
-            try:
-                preco = float(opcao.get("preco", 0))
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"O preço da opção '{nome_opcao}' é inválido."
-                )
-
-            if not math.isfinite(preco) or preco < 0:
-                raise ValueError(
-                    f"O preço da opção '{nome_opcao}' é inválido."
-                )
-
+        for opcao in grupo.get("opcoes", []):
             opcoes_validas.append({
-                "nome": nome_opcao,
-                "preco": preco
+                "nome": str(opcao.get("nome", "")).strip(),
+                "preco": round(float(opcao.get("preco", 0)), 2)
             })
 
         dados_validos.append({
             "nome": nome_grupo,
             "tipo": tipo,
+            "quantidade_maxima": quantidade_maxima,
             "obrigatorio": obrigatorio,
             "opcoes": opcoes_validas
         })
@@ -1762,7 +1890,6 @@ def substituir_grupos_opcoes(produto_id, grupos_json):
     try:
         conn.execute("BEGIN")
 
-        # Apagar primeiro as opções antigas
         conn.execute(
             """
             DELETE FROM opcoes_produto
@@ -1775,7 +1902,6 @@ def substituir_grupos_opcoes(produto_id, grupos_json):
             (produto_id,)
         )
 
-        # Apagar os grupos antigos
         conn.execute(
             """
             DELETE FROM grupos_opcoes
@@ -1784,25 +1910,31 @@ def substituir_grupos_opcoes(produto_id, grupos_json):
             (produto_id,)
         )
 
-        # Inserir os grupos atualizados
         for grupo in dados_validos:
             cursor = conn.execute(
                 """
                 INSERT INTO grupos_opcoes
-                (produto_id, nome, tipo, obrigatorio, ativo)
-                VALUES (?, ?, ?, ?, 1)
+                (
+                    produto_id,
+                    nome,
+                    tipo,
+                    quantidade_maxima,
+                    obrigatorio,
+                    ativo
+                )
+                VALUES (?, ?, ?, ?, ?, 1)
                 """,
                 (
                     produto_id,
                     grupo["nome"],
                     grupo["tipo"],
+                    grupo["quantidade_maxima"],
                     int(grupo["obrigatorio"])
                 )
             )
 
             grupo_id = cursor.lastrowid
 
-            # Inserir as opções do grupo
             for opcao in grupo["opcoes"]:
                 conn.execute(
                     """
@@ -1827,6 +1959,7 @@ def substituir_grupos_opcoes(produto_id, grupos_json):
         conn.close()
 
 
+
 def validar_grupos_opcoes(grupos_json):
     try:
         grupos = json.loads(grupos_json or "[]")
@@ -1847,8 +1980,20 @@ def validar_grupos_opcoes(grupos_json):
         if not nome:
             raise ValueError("Preencha o nome de todos os grupos.")
 
-        if tipo not in ("unica", "multipla"):
+        if tipo not in ("unica", "multipla", "limite"):
             raise ValueError("Tipo de seleção inválido.")
+
+        if tipo == "limite":
+            try:
+                quantidade_maxima = int(
+                    grupo.get("quantidade_maxima")
+                )
+                if quantidade_maxima < 1:
+                    raise ValueError
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"Informe uma quantidade máxima válida para o grupo '{nome}'."
+                )
 
         if not isinstance(opcoes, list) or not opcoes or len(opcoes) > 100:
             raise ValueError(
@@ -1869,9 +2014,11 @@ def validar_grupos_opcoes(grupos_json):
             if not nome_opcao or not math.isfinite(preco) or preco < 0:
                 raise ValueError("Nome ou preço de opção inválido.")
 
+
 # ============================================================
 # OPÇÕES DO PRODUTO PARA O MODAL DOS CARDS
 # ============================================================
+
 
 @bp.get('/produto/<int:produto_id>/opcoes-json')
 def produto_opcoes_json(produto_id):
@@ -1893,7 +2040,7 @@ def produto_opcoes_json(produto_id):
             }), 404
 
         grupos_db = c.execute("""
-            SELECT id, nome, tipo, obrigatorio
+            SELECT id, nome, tipo, obrigatorio, quantidade_maxima
             FROM grupos_opcoes
             WHERE produto_id = ?
               AND ativo = 1
@@ -1917,6 +2064,7 @@ def produto_opcoes_json(produto_id):
                 "nome": grupo["nome"],
                 "tipo": grupo["tipo"],
                 "obrigatorio": bool(grupo["obrigatorio"]),
+                "quantidade_maxima": grupo["quantidade_maxima"],
                 "opcoes": [
                     {
                         "id": opcao["id"],

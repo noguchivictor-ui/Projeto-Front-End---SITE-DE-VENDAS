@@ -799,6 +799,15 @@ def cadastrar_produtos():
 @exigir_administrador
 def editar_produto(id_produtos):
 
+    next_url = request.args.get("next") or request.form.get("next")
+
+    if (
+        not next_url
+        or not next_url.startswith("/")
+        or next_url.startswith("//")
+    ):
+        next_url = url_for("admin_produtos")
+
     categorias = banco.listar_categorias()
     produto = banco.buscar_produto(id_produtos)
 
@@ -812,7 +821,8 @@ def editar_produto(id_produtos):
             produto=produto,
             categorias=categorias,
             grupos_opcoes=melhorias.listar_grupos_opcoes(id_produtos),
-            imagens_adicionais=melhorias.listar_imagens_produto(id_produtos)
+            imagens_adicionais=melhorias.listar_imagens_produto(id_produtos),
+            next_url=next_url
         )
 
     if request.method == "POST":
@@ -942,7 +952,8 @@ def editar_produto(id_produtos):
             return redirect(
                 url_for(
                     "editar_produto",
-                    id_produtos=id_produtos
+                    id_produtos=id_produtos,
+                    next=next_url
                 )
             )
 
@@ -951,7 +962,7 @@ def editar_produto(id_produtos):
 
         flash("Produto atualizado com sucesso!", "success")
 
-        return redirect(url_for("admin_produtos"))
+        return redirect(next_url)
 
     return render_edicao()
 
@@ -1883,6 +1894,48 @@ def cep_do_cliente_logado():
     return somente_digitos(linha["cep"]) if linha and linha["cep"] else ""
 
 
+
+def dados_do_cliente_logado():
+    """Retorna os dados cadastrados do cliente logado."""
+    id_cliente = session.get("cliente_id")
+
+    if not id_cliente:
+        return None
+
+    conexao = conectar_banco()
+
+    try:
+        cliente = conexao.execute("""
+            SELECT
+                c.nome_cliente,
+                c.cpf,
+                c.telefone,
+                cc.email,
+                c.cep,
+                c.endereco
+            FROM clientes c
+            LEFT JOIN contas_clientes cc
+                ON cc.cliente_id = c.id_cliente
+            WHERE c.id_cliente = ?
+        """, (id_cliente,)).fetchone()
+
+        if not cliente:
+            return None
+
+        return {
+            "nome_cliente": cliente["nome_cliente"] or "",
+            "cpf": cliente["cpf"] or "",
+            "telefone": cliente["telefone"] or "",
+            "email": cliente["email"] or "",
+            "cep": cliente["cep"] or "",
+            "endereco": cliente["endereco"] or "",
+            "forma_pagamento": "pix"
+        }
+
+    finally:
+        conexao.close()
+
+
 @app.route("/frete/calcular")
 @limiter.limit("30 per minute")
 def frete_calcular():
@@ -1935,6 +1988,7 @@ def frete_calcular():
         "total": round(valor_total + valor_frete, 2)
     })
 
+
 @app.route("/checkout")
 def checkout():
 
@@ -1945,21 +1999,35 @@ def checkout():
         return redirect(url_for("carrinho"))
 
     config_frete = banco.obter_config()
-    cep_salvo = cep_do_cliente_logado()
+
+    dados = dados_do_cliente_logado()
+
+    cep_salvo = (
+        somente_digitos(dados["cep"])
+        if dados else ""
+    )
+
     if str(config_frete.get("frete_ativo", "0")) == "1" and len(cep_salvo) == 8:
         resultado_frete = frete_para_cep(cep_salvo)
         valor_frete = round(float(resultado_frete["valor"]), 2)
+
     elif str(config_frete.get("frete_ativo", "0")) == "1":
-        resultado_frete = {"valor": 0.0, "distancia_km": None, "motivo": "Aguardando CEP"}
-        valor_frete = 0.0
-    else:
-        resultado_frete = {"valor": 0.0, "distancia_km": 0, "motivo": "Entrega com frete grátis"}
+        resultado_frete = {
+            "valor": 0.0,
+            "distancia_km": None,
+            "motivo": "Aguardando CEP"
+        }
         valor_frete = 0.0
 
-    total_com_frete = round(
-        valor_total + valor_frete,
-        2
-    )
+    else:
+        resultado_frete = {
+            "valor": 0.0,
+            "distancia_km": 0,
+            "motivo": "Entrega com frete grátis"
+        }
+        valor_frete = 0.0
+
+    total_com_frete = round(valor_total + valor_frete, 2)
 
     return render_template(
         "loja_checkout.html",
@@ -1969,8 +2037,9 @@ def checkout():
         valor_frete=valor_frete,
         frete_info=resultado_frete,
         total_com_frete=total_com_frete,
-        dados=None
+        dados=dados
     )
+
 
 
 @app.route("/pedido/criar", methods=["POST"])

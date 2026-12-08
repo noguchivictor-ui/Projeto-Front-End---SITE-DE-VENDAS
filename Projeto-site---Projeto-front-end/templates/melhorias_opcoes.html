@@ -1,28 +1,210 @@
-{% extends 'base.html' %}{% block title %}Opções do produto{% endblock %}{% block content %}
+
+{% extends 'base.html' %}
+
+{% block title %}Opções do produto{% endblock %}
+
+{% block content %}
+
 <div class="titulo-pagina">
     <h1>Opções de {{ produto['nome_produto'] }}</h1>
     <p>Crie grupos como Coberturas, Toppings e Adicionais.</p>
 </div>
-<form method="post" class="painel-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Nome do
-        grupo<input name="nome" required placeholder="Ex.: Coberturas"></label><label>Seleção<select name="tipo">
-            <option value="multipla">Permitir várias opções</option>
-            <option value="unica">Permitir apenas uma opção</option>
-        </select></label><label><input type="checkbox" name="obrigatorio"> Escolha obrigatória</label><button
-        class="btn btn-primary">Criar grupo</button></form>
-{% for grupo, opcoes in grupos %}<section class="melhoria-card">
+
+<!-- CRIAR GRUPO -->
+<form method="post" class="painel-form">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <!-- NOME DO GRUPO -->
+    <label>
+        Nome do grupo
+        <input
+            name="nome"
+            required
+            placeholder="Ex.: Coberturas"
+        >
+    </label>
+
+    <!-- TIPO DE SELEÇÃO -->
+    <label>
+        Seleção
+
+        <select name="tipo" id="tipo-selecao">
+
+            <option value="multipla">
+                Permitir várias opções
+            </option>
+
+            <option value="unica">
+                Permitir apenas uma opção
+            </option>
+
+            <option value="limite">
+                Permitir várias opções com limite
+            </option>
+
+        </select>
+    </label>
+
+    <!-- QUANTIDADE MÁXIMA -->
+    <label id="limite-container" hidden>
+        Quantidade máxima de escolhas
+
+        <input
+            type="number"
+            name="quantidade_maxima"
+            id="quantidade-maxima"
+            min="1"
+            step="1"
+            value="3"
+            disabled
+        >
+
+        <small>
+            Defina quantas opções o cliente poderá selecionar.
+        </small>
+    </label>
+
+    <!-- OBRIGATÓRIO -->
+    <label>
+        <input type="checkbox" name="obrigatorio">
+        Escolha obrigatória
+    </label>
+
+    <button class="btn btn-primary" type="submit">
+        Criar grupo
+    </button>
+
+</form>
+
+
+<!-- GRUPOS EXISTENTES -->
+{% for grupo, opcoes in grupos %}
+
+<section class="melhoria-card">
+
     <h2>{{ grupo['nome'] }}</h2>
-    <p>{{ 'Seleção única' if grupo['tipo']=='unica' else 'Múltipla seleção' }} · {{ 'Obrigatório' if
-        grupo['obrigatorio'] else 'Opcional' }} · {{ 'Ativo' if grupo['ativo'] else 'Inativo' }}</p>
-    <form method="post" action="{{ url_for('melhorias.grupo_status',grupo_id=grupo['id']) }}"><input type="hidden"
-            name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary">{{ 'Desativar grupo' if
-            grupo['ativo'] else 'Ativar grupo' }}</button></form>
-    <form method="post" action="{{ url_for('melhorias.add_opcao',grupo_id=grupo['id']) }}" class="linha-form"><input
-            type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="nome" placeholder="Nome da opção"
-            required><input name="preco" type="number" min="0" step="0.01" value="0"
-            aria-label="Preço adicional"><button class="btn btn-primary">Adicionar opção</button></form>{% for o in
-    opcoes %}<div class="opcao-linha">{{ o['nome'] }} — R$ {{ '%.2f'|format(o['preco']) }} <form method="post"
-            action="{{ url_for('melhorias.opcao_status',id=o['id']) }}"><input type="hidden" name="csrf_token"
-                value="{{ csrf_token() }}"><button class="btn btn-secondary">{{ 'Desativar' if o['ativo'] else 'Ativar'
-                }}</button></form>
-    </div>{% endfor %}
-</section>{% endfor %}{% endblock %}
+
+    <p>
+        {% if grupo['tipo'] == 'unica' %}
+            Seleção única
+        {% elif grupo['tipo'] == 'limite' %}
+            Múltipla seleção com limite
+        {% else %}
+            Múltipla seleção
+        {% endif %}
+
+        ·
+
+        {{ 'Obrigatório' if grupo['obrigatorio'] else 'Opcional' }}
+
+        ·
+
+        {{ 'Ativo' if grupo['ativo'] else 'Inativo' }}
+    </p>
+
+    <!-- STATUS DO GRUPO -->
+    <form
+        method="post"
+        action="{{ url_for('melhorias.grupo_status', grupo_id=grupo['id']) }}"
+    >
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <button class="btn btn-secondary" type="submit">
+            {{ 'Desativar grupo' if grupo['ativo'] else 'Ativar grupo' }}
+        </button>
+
+    </form>
+
+
+    <!-- ADICIONAR OPÇÃO -->
+    <form
+        method="post"
+        action="{{ url_for('melhorias.add_opcao', grupo_id=grupo['id']) }}"
+        class="linha-form"
+    >
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <input
+            name="nome"
+            placeholder="Nome da opção"
+            required
+        >
+
+        <input
+            name="preco"
+            type="number"
+            min="0"
+            step="0.01"
+            value="0"
+            aria-label="Preço adicional"
+        >
+
+        <button class="btn btn-primary" type="submit">
+            Adicionar opção
+        </button>
+
+    </form>
+
+
+    <!-- LISTA DE OPÇÕES -->
+    {% for o in opcoes %}
+
+    <div class="opcao-linha">
+
+        {{ o['nome'] }} — R$ {{ '%.2f'|format(o['preco']) }}
+
+        <form
+            method="post"
+            action="{{ url_for('melhorias.opcao_status', id=o['id']) }}"
+        >
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <button class="btn btn-secondary" type="submit">
+                {{ 'Desativar' if o['ativo'] else 'Ativar' }}
+            </button>
+
+        </form>
+
+    </div>
+
+    {% endfor %}
+
+</section>
+
+{% endfor %}
+
+
+<!-- JAVASCRIPT -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const tipoSelecao = document.getElementById('tipo-selecao');
+
+    const limiteContainer = document.getElementById('limite-container');
+
+    const quantidadeMaxima = document.getElementById('quantidade-maxima');
+
+    function atualizarLimite() {
+
+        const usarLimite = tipoSelecao.value === 'limite';
+
+        limiteContainer.hidden = !usarLimite;
+
+        quantidadeMaxima.disabled = !usarLimite;
+
+        quantidadeMaxima.required = usarLimite;
+
+    }
+
+    tipoSelecao.addEventListener('change', atualizarLimite);
+
+    atualizarLimite();
+
+});
+</script>
+
+{% endblock %}

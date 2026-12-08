@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Editar Produto{% endblock %}
@@ -15,7 +16,7 @@
         </div>
 
         <form method="POST" enctype="multipart/form-data" class="formulario-produto">
-
+            <input type="hidden" name="next" value="{{ next_url }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <!-- NOME -->
@@ -28,14 +29,14 @@
             <!-- DESCRIÇÃO -->
             <div class="campo-formulario">
                 <label for="descricao">Descrição:</label>
-                <textarea id="descricao"
-                    name="descricao">{{ request.form.get('descricao', produto['descricao'] or '') }}</textarea>
+                <textarea id="descricao" name="descricao">{{ request.form.get('descricao', produto['descricao'] or '') }}</textarea>
             </div>
 
             <!-- PREÇO -->
             <div class="campo-formulario">
                 <label for="preco">Preço (R$):</label>
-                <input type="number" id="preco" name="preco" value="{{ request.form.get('preco', produto['preco']) }}"
+                <input type="number" id="preco" name="preco"
+                    value="{{ request.form.get('preco', produto['preco']) }}"
                     step="0.01" min="0" required>
             </div>
 
@@ -43,7 +44,8 @@
             <div class="campo-formulario">
                 <label for="estoque">Quantidade em estoque:</label>
                 <input type="number" id="estoque" name="estoque"
-                    value="{{ request.form.get('estoque', produto['estoque']) }}" min="0" required>
+                    value="{{ request.form.get('estoque', produto['estoque']) }}"
+                    min="0" required>
             </div>
 
             <!-- CATEGORIA -->
@@ -54,22 +56,19 @@
 
                 <select id="categoria_id" name="categoria_id">
 
-                    <option value="" {% if categoria_selecionada=='' or (categoria_selecionada is none and not
-                        produto['categoria_id']) %} selected {% endif %}>
+                    <option value="" {% if categoria_selecionada == '' or (categoria_selecionada is none and not produto['categoria_id']) %}selected{% endif %}>
                         Sem categoria
                     </option>
 
                     {% for categoria in categorias %}
-                    <option value="{{ categoria['id_categoria'] }}" {% if
-                        categoria_selecionada==(categoria['id_categoria'] | string) or ( categoria_selecionada is none
-                        and produto['categoria_id']==categoria['id_categoria'] ) %} selected {% endif %}>
+                    <option value="{{ categoria['id_categoria'] }}"
+                        {% if categoria_selecionada == (categoria['id_categoria'] | string) or (categoria_selecionada is none and produto['categoria_id'] == categoria['id_categoria']) %}selected{% endif %}>
                         {{ categoria['nome_categoria'] }}
                     </option>
                     {% endfor %}
 
                 </select>
             </div>
-
 
             <!-- OPÇÕES DO PRODUTO -->
             <section class="configurar-opcoes">
@@ -80,18 +79,17 @@
                     </label>
 
                     <select id="tem-opcoes" name="tem_opcoes">
-                        <option value="nao" {% if tem_opcoes_inicial=='nao' %}selected{% endif %}>
+                        <option value="nao" {% if tem_opcoes_inicial == 'nao' %}selected{% endif %}>
                             Não
                         </option>
 
-                        <option value="sim" {% if tem_opcoes_inicial=='sim' %}selected{% endif %}>
+                        <option value="sim" {% if tem_opcoes_inicial == 'sim' %}selected{% endif %}>
                             Sim
                         </option>
                     </select>
                 </div>
 
-
-                <div id="area-opcoes" {% if tem_opcoes_inicial !='sim' %}hidden{% endif %}>
+                <div id="area-opcoes" {% if tem_opcoes_inicial != 'sim' %}hidden{% endif %}>
 
                     <section class="builder-opcoes">
 
@@ -117,24 +115,17 @@
 
             </section>
 
-
             <!-- FOTO PRINCIPAL ATUAL -->
             <div class="galeria-admin-item">
 
                 {% if produto['imagem'] %}
-
-                <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
-
-                <strong>Foto principal atual</strong>
-
+                    <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
+                    <strong>Foto principal atual</strong>
                 {% else %}
-
-                <p>Este produto ainda não possui foto principal.</p>
-
+                    <p>Este produto ainda não possui foto principal.</p>
                 {% endif %}
 
             </div>
-
 
             <!-- NOVAS FOTOS -->
             <div class="campo-formulario">
@@ -157,7 +148,6 @@
 
             </div>
 
-
             <!-- BOTÕES -->
             <div class="produto-acoes">
 
@@ -175,6 +165,7 @@
 
     </div>
 </div>
+
 <br>
 
 <!-- GALERIA DE IMAGENS -->
@@ -185,9 +176,10 @@
     <!-- FOTO PRINCIPAL ATUAL -->
     <div class="galeria-admin-item">
 
-        <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
-
-        <strong>Foto principal atual</strong>
+        {% if produto['imagem'] %}
+            <img src="{{ url_for('static', filename='imagens/' ~ produto['imagem']) }}" alt="Foto principal">
+            <strong>Foto principal atual</strong>
+        {% endif %}
 
     </div>
 
@@ -236,76 +228,72 @@
 
 </section>
 
-
 <!-- DADOS INICIAIS DOS GRUPOS -->
 <script>
     const gruposIniciais = {{ grupos_opcoes | tojson }};
 </script>
 
-
 <!-- JAVASCRIPT DAS OPÇÕES -->
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function () {
 
-        const root = document.getElementById('grupos-opcoes');
-        const hidden = document.getElementById('opcoes-json');
-        const add = document.getElementById('adicionar-grupo');
-        const form = document.querySelector('.formulario-produto');
+    const root = document.getElementById('grupos-opcoes');
+    const hidden = document.getElementById('opcoes-json');
+    const add = document.getElementById('adicionar-grupo');
+    const form = document.querySelector('.formulario-produto');
 
-        const temOpcoes = document.getElementById('tem-opcoes');
-        const areaOpcoes = document.getElementById('area-opcoes');
+    const temOpcoes = document.getElementById('tem-opcoes');
+    const areaOpcoes = document.getElementById('area-opcoes');
 
-        if (!root || !hidden || !add || !form || !temOpcoes || !areaOpcoes) {
-            return;
-        }
+    if (!root || !hidden || !add || !form || !temOpcoes || !areaOpcoes) {
+        return;
+    }
 
+    // CRIAR OPÇÃO
+    function criarOpcao(container, dados = null) {
 
-        // CRIAR OPÇÃO
-        function criarOpcao(container, dados = null) {
+        const row = document.createElement('div');
+        row.className = 'builder-opcao';
 
-            const row = document.createElement('div');
-            row.className = 'builder-opcao';
+        const nome = document.createElement('input');
+        nome.type = 'text';
+        nome.placeholder = 'Nome da opção';
+        nome.className = 'opcao-nome';
+        nome.maxLength = 80;
+        nome.value = dados ? dados.nome : '';
 
-            const nome = document.createElement('input');
-            nome.type = 'text';
-            nome.placeholder = 'Nome da opção';
-            nome.className = 'opcao-nome';
-            nome.maxLength = 80;
-            nome.value = dados ? dados.nome : '';
+        const preco = document.createElement('input');
+        preco.type = 'number';
+        preco.min = '0';
+        preco.step = '0.01';
+        preco.value = dados ? Number(dados.preco).toFixed(2) : '0.00';
+        preco.placeholder = 'Preço (R$)';
+        preco.className = 'opcao-preco';
+        preco.setAttribute('aria-label', 'Preço adicional (R$)');
 
-            const preco = document.createElement('input');
-            preco.type = 'number';
-            preco.min = '0';
-            preco.step = '0.01';
-            preco.value = dados ? Number(dados.preco).toFixed(2) : '0.00';
-            preco.placeholder = 'Preço (R$)';
-            preco.className = 'opcao-preco';
-            preco.setAttribute('aria-label', 'Preço adicional (R$)');
+        const remover = document.createElement('button');
+        remover.type = 'button';
+        remover.className = 'btn btn-secondary';
+        remover.textContent = 'Remover';
 
-            const remover = document.createElement('button');
-            remover.type = 'button';
-            remover.className = 'btn btn-secondary';
-            remover.textContent = 'Remover';
+        remover.addEventListener('click', function () {
+            row.remove();
+        });
 
-            remover.addEventListener('click', function () {
-                row.remove();
-            });
+        row.appendChild(nome);
+        row.appendChild(preco);
+        row.appendChild(remover);
 
-            row.appendChild(nome);
-            row.appendChild(preco);
-            row.appendChild(remover);
+        container.appendChild(row);
+    }
 
-            container.appendChild(row);
-        }
+    // CRIAR GRUPO
+    function criarGrupo(dados = null) {
 
+        const box = document.createElement('section');
+        box.className = 'builder-grupo';
 
-        // CRIAR GRUPO
-        function criarGrupo(dados = null) {
-
-            const box = document.createElement('section');
-            box.className = 'builder-grupo';
-
-            box.innerHTML = `
+        box.innerHTML = `
             <div class="builder-cabecalho">
 
                 <input
@@ -323,6 +311,10 @@
                     <option value="unica">
                         Permitir apenas uma opção
                     </option>
+
+                    <option value="limite">
+                        Permitir várias opções com limite
+                    </option>
                 </select>
 
                 <label>
@@ -339,6 +331,21 @@
 
             </div>
 
+            <div class="grupo-limite-container" hidden>
+                <label>
+                    Quantidade máxima de escolhas
+
+                    <input
+                        type="number"
+                        class="grupo-quantidade-maxima"
+                        min="1"
+                        step="1"
+                        value="3"
+                        disabled
+                    >
+                </label>
+            </div>
+
             <div class="builder-opcoes-lista"></div>
 
             <button
@@ -349,92 +356,117 @@
             </button>
         `;
 
+        const tipo = box.querySelector('.grupo-tipo');
+        const limiteContainer = box.querySelector('.grupo-limite-container');
+        const quantidadeMaxima = box.querySelector('.grupo-quantidade-maxima');
 
-            // PREENCHER DADOS EXISTENTES
-            if (dados) {
-                box.querySelector('.grupo-nome').value = dados.nome || '';
-                box.querySelector('.grupo-tipo').value = dados.tipo || 'multipla';
-                box.querySelector('.grupo-obrigatorio').checked =
-                    Boolean(dados.obrigatorio);
-            }
+        // PREENCHER DADOS EXISTENTES
+        if (dados) {
 
+            box.querySelector('.grupo-nome').value = dados.nome || '';
 
-            // REMOVER GRUPO
-            box.querySelector('.remover-grupo')
-                .addEventListener('click', function () {
-                    box.remove();
-                });
+            tipo.value = dados.tipo || 'multipla';
 
+            box.querySelector('.grupo-obrigatorio').checked =
+                Boolean(dados.obrigatorio);
 
-            // ADICIONAR OPÇÃO
-            box.querySelector('.adicionar-opcao')
-                .addEventListener('click', function () {
-                    criarOpcao(box.querySelector('.builder-opcoes-lista'));
-                });
-
-
-            root.appendChild(box);
-
-            const lista = box.querySelector('.builder-opcoes-lista');
-
-            if (dados && Array.isArray(dados.opcoes) && dados.opcoes.length) {
-                dados.opcoes.forEach(function (opcao) {
-                    criarOpcao(lista, opcao);
-                });
-            } else {
-                criarOpcao(lista);
+            if (dados.quantidade_maxima) {
+                quantidadeMaxima.value = dados.quantidade_maxima;
             }
         }
 
+        // MOSTRAR OU ESCONDER LIMITE
+        function atualizarLimite() {
 
-        // ADICIONAR GRUPO
-        add.addEventListener('click', function () {
-            criarGrupo();
-        });
+            const usarLimite = tipo.value === 'limite';
 
-
-        // MOSTRAR OU ESCONDER OPÇÕES
-        function atualizarAreaOpcoes() {
-
-            const mostrar = temOpcoes.value === 'sim';
-
-            areaOpcoes.hidden = !mostrar;
-
-            if (!mostrar) {
-                root.innerHTML = '';
-                hidden.value = '[]';
-            } else if (root.children.length === 0) {
-                // Não cria grupos automaticamente.
-                // O Admin pode adicionar quando desejar.
-            }
+            limiteContainer.hidden = !usarLimite;
+            quantidadeMaxima.disabled = !usarLimite;
+            quantidadeMaxima.required = usarLimite;
         }
 
-        temOpcoes.addEventListener('change', atualizarAreaOpcoes);
+        tipo.addEventListener('change', atualizarLimite);
+        atualizarLimite();
 
-
-        // CARREGAR GRUPOS JÁ SALVOS
-        if (temOpcoes.value === 'sim' && Array.isArray(gruposIniciais)) {
-            gruposIniciais.forEach(function (grupo) {
-                criarGrupo(grupo);
+        // REMOVER GRUPO
+        box.querySelector('.remover-grupo')
+            .addEventListener('click', function () {
+                box.remove();
             });
+
+        // ADICIONAR OPÇÃO
+        box.querySelector('.adicionar-opcao')
+            .addEventListener('click', function () {
+                criarOpcao(box.querySelector('.builder-opcoes-lista'));
+            });
+
+        root.appendChild(box);
+
+        const lista = box.querySelector('.builder-opcoes-lista');
+
+        if (dados && Array.isArray(dados.opcoes) && dados.opcoes.length) {
+
+            dados.opcoes.forEach(function (opcao) {
+                criarOpcao(lista, opcao);
+            });
+
+        } else {
+            criarOpcao(lista);
+        }
+    }
+
+    // ADICIONAR GRUPO
+    add.addEventListener('click', function () {
+        criarGrupo();
+    });
+
+    // MOSTRAR OU ESCONDER OPÇÕES
+    function atualizarAreaOpcoes() {
+
+        const mostrar = temOpcoes.value === 'sim';
+
+        areaOpcoes.hidden = !mostrar;
+
+        if (!mostrar) {
+            root.innerHTML = '';
+            hidden.value = '[]';
+        }
+    }
+
+    temOpcoes.addEventListener('change', atualizarAreaOpcoes);
+
+    // CARREGAR GRUPOS JÁ SALVOS
+    if (temOpcoes.value === 'sim' && Array.isArray(gruposIniciais)) {
+
+        gruposIniciais.forEach(function (grupo) {
+            criarGrupo(grupo);
+        });
+    }
+
+    atualizarAreaOpcoes();
+
+    // ENVIAR DADOS PARA PYTHON
+    form.addEventListener('submit', function () {
+
+        if (temOpcoes.value !== 'sim') {
+            hidden.value = '[]';
+            return;
         }
 
-        atualizarAreaOpcoes();
+        const dados = [...root.querySelectorAll('.builder-grupo')].map(g => {
 
+            const tipo = g.querySelector('.grupo-tipo').value;
+            const quantidadeInput = g.querySelector('.grupo-quantidade-maxima');
 
-        // ENVIAR DADOS PARA PYTHON
-        form.addEventListener('submit', function () {
-
-            if (temOpcoes.value !== 'sim') {
-                hidden.value = '[]';
-                return;
-            }
-
-            const dados = [...root.querySelectorAll('.builder-grupo')].map(g => ({
+            return {
 
                 nome: g.querySelector('.grupo-nome').value.trim(),
 
-                tipo: g.querySelector('.grupo-tipo').value,
+                tipo: tipo,
+
+                quantidade_maxima: tipo === 'limite'
+                    ? Number(quantidadeInput.value)
+                    : null,
 
                 obrigatorio: g.querySelector('.grupo-obrigatorio').checked,
 
@@ -446,13 +478,15 @@
 
                 }))
 
-            }));
-
-            hidden.value = JSON.stringify(dados);
+            };
 
         });
 
+        hidden.value = JSON.stringify(dados);
+
     });
+
+});
 </script>
 
 {% endblock %}

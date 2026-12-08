@@ -62,7 +62,11 @@
           }}</span></div>
     </div>
     <div class="produto-acoes">
-      <a href="{{ url_for('editar_produto',id_produtos=produtos['id_produto']) }}" class="btn btn-secondary">Editar</a>
+      <a href="{{ url_for(
+    'editar_produto',
+    id_produtos=produtos['id_produto'],
+    next=request.full_path
+) }}" class="btn btn-secondary">Editar</a>
       <form action="{{ url_for('melhorias.destaque_toggle',produto_id=produtos['id_produto']) }}" method="post"><input
           type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit">{{
           'Remover dos destaques' if produtos['id_produto'] in destaques_ids else 'Destacar na inicial' }}</button>
