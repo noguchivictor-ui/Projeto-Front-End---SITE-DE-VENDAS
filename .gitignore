@@ -7,3 +7,5 @@ loja.db
 banco.db
 
 .vscode/
+
+.env
